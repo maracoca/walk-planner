@@ -1,0 +1,13 @@
+node_modules/
+.env
+*.part
+.expo/
+server/dist/
+
+# Built city data, saved API answers and street answers (large, or third-party data that must not be redistributed)
+server/data/
+
+# Evaluation output
+eval/runs/
+eval/planner-runs/
+eval/test.json

@@ -1,0 +1,318 @@
+/**
+ * One request from start to finish:
+ * find start and end → find candidate places → walking minutes between all
+ * points → choose stops (planner.ts) → route each leg with the street
+ * preferences → coverage and explanations.
+ */
+import type { CityData } from "../data/cityTypes.js";
+import { PARAMS, metersPerMinute } from "../params.js";
+import { findCandidates, type Candidate } from "../places/candidates.js";
+import { findLocation, openFor } from "../places/google.js";
+import {
+  costModel,
+  coverage,
+  hasSoftPreference,
+  haversineMeters,
+  pathPoints,
+  pathTo,
+  shortestTree,
+  walkLeg,
+  type Coverage,
+  type LatLng,
+  type Path,
+} from "../routing/router.js";
+import type { Item, StreetPreference } from "../types.js";
+import { plan, type PlanCandidate, type PlanInput, type SkipReason } from "./planner.js";
+import { minimumStay } from "./stays.js";
+import { adjustedRating } from "../places/rating.js";
+import { questionRules, streetQuestions } from "../osm/streetQuestions.js";
+
+export type LocationInput = { text: string } | { lat: number; lng: number; label?: string };
+
+export interface PlanRequest {
+  origin: LocationInput;
+  destination: LocationInput;
+  budgetMinutes: number | null;
+  departAt?: string;
+  items: Item[];
+  street: StreetPreference[];
+}
+
+export class UserError extends Error {}
+
+interface Place {
+  name: string;
+  lat: number;
+  lng: number;
+}
+
+interface Snapped {
+  node: number;
+  /** Straight walk from the point to its street node. */
+  snapMeters: number;
+}
+
+const minutesFor = (meters: number) => meters / metersPerMinute();
+
+async function resolve(city: CityData, input: LocationInput, what: string): Promise<Place> {
+  if ("text" in input) {
+    const text = input.text?.trim();
+    if (!text) throw new UserError(`The ${what} is empty.`);
+    const found = await findLocation(text, city.config.bbox);
+    if (!found) throw new UserError(`Could not find "${text}".`);
+    return { name: found.name, lat: found.lat, lng: found.lng };
+  }
+  if (!Number.isFinite(input.lat) || !Number.isFinite(input.lng)) throw new UserError(`The ${what} has no valid coordinates.`);
+  return { name: input.label ?? "Selected point", lat: input.lat, lng: input.lng };
+}
+
+function snap(city: CityData, p: { lat: number; lng: number }): Snapped | null {
+  const node = city.graph.nearestNode(p.lat, p.lng, PARAMS.snapMaxMeters.value);
+  if (node < 0) return null;
+  return { node, snapMeters: haversineMeters(p, { lat: city.graph.lat[node], lng: city.graph.lng[node] }) };
+}
+
+function skipMessage(reason: SkipReason | "unreachable" | "no_match", label: string, wish: string): string {
+  const l = label.toLowerCase();
+  switch (reason) {
+    case "no_match":
+      return `No ${l} found near your route that is ${wish}.`;
+    case "no_candidates":
+      return `No ${l} found near your route.`;
+    case "unreachable":
+      return `The ${l} places found cannot be reached on foot using the street map.`;
+    case "over_budget":
+      return `A ${l} does not fit in your time.`;
+    case "optional_too_far":
+      return `Skipped the ${l}: every option adds more than ${PARAMS.optionalMaxDetourMinutes.value} minutes of walking.`;
+    case "closed":
+      return `Every ${l} found is closed when you would get there.`;
+  }
+}
+
+/**
+ * Everything before choosing stops: find start and end, candidate places (OSM + Google, merged and shortlisted),
+ * opening hours, and walking minutes between all points. Shared with the planner benchmark, so it plans on
+ * exactly the problems the app builds.
+ */
+export interface PlanOptions {
+  /**
+   * How "prefer" street preferences are used:
+   *  separate  stops are chosen on plain walking times (+ a reserve), preferences shape each leg afterwards;
+   *  joint     the walking table is built from preference-shaped routes, so stops are chosen by how the walk "feels"
+   *            (good streets shorter, bad ones longer) while the budget uses the real minutes of those routes.
+   */
+  streetMode?: "separate" | "joint";
+}
+
+/**
+ * The app's default: joint. Measured in three cities (experiments E19, E20): more of the walk on good streets, about half
+ * the bad ones, slightly more stops, 0.2-0.5 min more walking, same run time.
+ */
+export const DEFAULT_STREET_MODE: NonNullable<PlanOptions["streetMode"]> = "joint";
+
+export async function preparePlan(city: CityData, req: PlanRequest, options: PlanOptions = {}) {
+  const budget = req.budgetMinutes != null && req.budgetMinutes > 0 ? Math.min(req.budgetMinutes, PARAMS.maxBudgetMinutes.value) : null;
+  const startMs = req.departAt ? Date.parse(req.departAt) : Date.now();
+  if (!Number.isFinite(startMs)) throw new UserError("departAt is not a valid date.");
+
+  const [origin, dest] = await Promise.all([resolve(city, req.origin, "start"), resolve(city, req.destination, "end")]);
+  const so = snap(city, origin), sd = snap(city, dest);
+  if (!so) throw new UserError(`"${origin.name}" is outside this city's walking map.`);
+  if (!sd) throw new UserError(`"${dest.name}" is outside this city's walking map.`);
+
+  const found = await findCandidates(city, req.items, origin, dest, budget, startMs);
+
+  // Points: 0 = start, 1 = end, then reachable candidates.
+  const snaps: Snapped[] = [so, sd];
+  const pointPlace: Array<Candidate | null> = [null, null];
+  const unreachableItems = new Set<number>();
+  const planCands: PlanCandidate[][] = found.map((f, i) => {
+    const list: PlanCandidate[] = [];
+    for (const c of f.candidates) {
+      const s = snap(city, c);
+      if (!s) continue;
+      snaps.push(s);
+      pointPlace.push(c);
+      const g = c.google;
+      list.push({
+        point: snaps.length - 1,
+        rating: adjustedRating(c.rating, c.ratingCount, city.config.ratingMean),
+        bonusMinutes: c.wish === "yes" ? PARAMS.wishConfirmedBonusMinutes.value : 0,
+        isOpen: g ? (arrive, stay) => openFor(g, startMs, arrive, stay) : undefined,
+      });
+    }
+    if (f.candidates.length > 0 && list.length === 0) unreachableItems.add(i);
+    return list;
+  });
+
+  const graph = city.graph;
+  const hard = costModel(graph, req.street, 1);
+  const soft = hasSoftPreference(req.street);
+  const joint = soft && (options.streetMode ?? DEFAULT_STREET_MODE) === "joint";
+  // Joint: one preference strength for the whole request; legs later follow the same routes.
+  const prefModel = joint ? costModel(graph, req.street, PARAMS.jointPreferenceStrength.value) : null;
+  const reserve = soft && !joint ? 1 + PARAMS.preferenceMaxExtraPercent.value / 100 : 1;
+  const nodes = snaps.map((s) => s.node);
+  const minutes: number[][] = [];
+  const costMinutes: number[][] = [];
+  snaps.forEach((from, a) => {
+    // Separate: real minutes of the shortest walk allowed by the hard requirements (+ reserve for preferences).
+    // Joint: real minutes and "felt" minutes of the preference-shaped walk.
+    const tree = shortestTree(graph, prefModel ?? hard, from.node, nodes);
+    minutes.push(
+      snaps.map((to, b) => {
+        if (a === b) return 0;
+        const m = tree.meters[to.node];
+        return Number.isFinite(m) ? minutesFor(m * reserve + from.snapMeters + to.snapMeters) : Infinity;
+      }),
+    );
+    if (joint) {
+      costMinutes.push(
+        snaps.map((to, b) => {
+          if (a === b) return 0;
+          const c = tree.cost[to.node];
+          return Number.isFinite(c) ? minutesFor(c + from.snapMeters + to.snapMeters) : Infinity;
+        }),
+      );
+    }
+  });
+  if (!Number.isFinite(minutes[0][1])) throw new UserError("There is no walking connection between the start and the end with these street requirements.");
+
+  const input: PlanInput = {
+    items: req.items.map((it) => ({
+      required: it.required,
+      order: it.order,
+      count: Math.max(1, Math.min(PARAMS.maxCountPerItem.value, Math.round(it.count))),
+      stay: { preferred: it.stayMinutes, min: minimumStay(it.stayMinutes, it.stayFixed) },
+    })),
+    candidates: planCands,
+    minutes,
+    costMinutes: joint ? costMinutes : undefined,
+    budgetMinutes: budget,
+  };
+  return { budget, startMs, origin, dest, so, sd, found, snaps, pointPlace, unreachableItems, hard, prefModel, input };
+}
+
+export async function planWalk(city: CityData, req: PlanRequest, options: PlanOptions = {}) {
+  const { budget, origin, dest, so, sd, found, snaps, pointPlace, unreachableItems, hard, prefModel, input } = await preparePlan(city, req, options);
+  const graph = city.graph;
+  const result = plan(input);
+
+  // Route each leg with the street preferences.
+  const seq = [0, ...result.stops.map((s) => s.point), 1];
+  const paths: Path[] = [];
+  const legs: Array<{ points: LatLng[]; meters: number; minutes: number }> = [];
+  for (let k = 0; k + 1 < seq.length; k++) {
+    const a = snaps[seq[k]], b = snaps[seq[k + 1]];
+    // Joint: follow the same preference-shaped routes the stops were chosen on. Separate: the 12 % rule per leg.
+    const jointPath = prefModel ? pathTo(shortestTree(graph, prefModel, a.node, [b.node]), b.node) : null;
+    const leg = prefModel ? (jointPath ? { path: jointPath } : null) : walkLeg(graph, req.street, a.node, b.node, hard);
+    if (!leg) throw new Error("A planned leg has no route");
+    paths.push(leg.path);
+    const meters = leg.path.meters + a.snapMeters + b.snapMeters;
+    const from = k === 0 ? origin : pointPlace[seq[k]]!;
+    const to = k + 2 === seq.length ? dest : pointPlace[seq[k + 1]]!;
+    const points: LatLng[] = [[from.lat, from.lng], ...pathPoints(graph, leg.path), [to.lat, to.lng]];
+    legs.push({ points, meters: Math.round(meters), minutes: Math.round(minutesFor(meters)) });
+  }
+
+  // The plan reserved extra walking for street preferences; give unused minutes back to shortened stays.
+  const realWalk = legs.reduce((sum, l) => sum + minutesFor(l.meters), 0);
+  if (budget != null) {
+    let spare = budget - realWalk - result.stops.reduce((sum, s) => sum + s.stayMinutes, 0);
+    for (const s of result.stops) {
+      const add = Math.max(0, Math.min(Math.floor(spare), req.items[s.itemIndex].stayMinutes - s.stayMinutes));
+      s.stayMinutes += add;
+      spare -= add;
+    }
+  }
+  const staysShortened = result.stops.some((s) => s.stayMinutes < req.items[s.itemIndex].stayMinutes);
+
+  let clock = 0;
+  const stops = result.stops.map((s, k) => {
+    clock += minutesFor(legs[k].meters);
+    const c = pointPlace[s.point]!;
+    const item = req.items[s.itemIndex];
+    const stop = {
+      itemId: item.id,
+      label: item.label,
+      name: c.name,
+      lat: c.lat,
+      lng: c.lng,
+      source: c.source,
+      /** The item's wish when this place was confirmed to fit it ("modern"), otherwise null. */
+      wishConfirmed: c.wish === "yes" ? item.details : null,
+      rating: c.rating,
+      ratingCount: c.ratingCount,
+      address: c.address,
+      stayMinutes: s.stayMinutes,
+      arriveMinute: Math.round(clock),
+    };
+    clock += s.stayMinutes;
+    return stop;
+  });
+
+  const walkMinutes = Math.round(legs.reduce((sum, l) => sum + minutesFor(l.meters), 0));
+  const stayMinutes = stops.reduce((sum, s) => sum + s.stayMinutes, 0);
+  const plainTree = shortestTree(graph, costModel(graph, [], 1), so.node, [sd.node]);
+  const shortestWalkMinutes = Math.round(minutesFor(plainTree.meters[sd.node] + so.snapMeters + sd.snapMeters));
+
+  const skipped = result.missing.map((m) => {
+    const item = req.items[m.itemIndex];
+    const f = found[m.itemIndex];
+    // Places dropped before planning: say why, instead of "none found".
+    const droppedReason = m.reason === "no_candidates" && f.candidates.length === 0
+      ? f.dropped.closed > 0 ? "closed" : f.dropped.tooFar > 0 ? "over_budget" : null
+      : null;
+    const reason = unreachableItems.has(m.itemIndex)
+      ? "unreachable"
+      : f.wishStatus === "no_match"
+        ? "no_match"
+        : droppedReason ?? m.reason;
+    return {
+      itemId: item.id,
+      label: item.label,
+      reason,
+      message: skipMessage(reason, item.label, item.details) + (m.missing < item.count ? ` (${item.count - m.missing} of ${item.count} found)` : ""),
+      cityCount: found[m.itemIndex].cityCount,
+    };
+  });
+
+  const notices: string[] = [];
+  req.items.forEach((item, i) => {
+    if (!item.details.trim()) return;
+    const unconfirmed = result.stops.filter((s) => s.itemIndex === i && pointPlace[s.point]?.wish !== "yes");
+    if (unconfirmed.length === 0) return;
+    if (found[i].wishStatus === "unconfirmed") {
+      notices.push(`Could not confirm "${item.details}" for any ${item.label.toLowerCase()} nearby; the stop may not match it.`);
+    } else {
+      // A confirmed place exists but was too far out of the way to be worth it.
+      const names = unconfirmed.map((s) => pointPlace[s.point]!.name).join(", ");
+      notices.push(`"${item.details}" could not be confirmed for ${names}; the ${item.label.toLowerCase()} places confirmed to match were farther out of the way.`);
+    }
+  });
+  if (result.truncated) notices.push(`This request has more than ${PARAMS.maxSlots.value} stops; only the first ones were planned.`);
+
+  const cov: Coverage[] = coverage(graph, req.street, paths);
+  return {
+    origin,
+    destination: dest,
+    stops,
+    legs,
+    totals: {
+      walkMinutes,
+      stayMinutes,
+      totalMinutes: walkMinutes + stayMinutes,
+      budgetMinutes: budget,
+      withinBudget: budget == null || walkMinutes + stayMinutes <= budget,
+      staysShortened,
+      shortestWalkMinutes,
+    },
+    coverage: cov,
+    skipped,
+    notices,
+    /** Streets on this walk the app may ask about (unknown lighting), and how to ask. */
+    questions: { rules: questionRules(), streets: streetQuestions(graph, paths) },
+  };
+}
