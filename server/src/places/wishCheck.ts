@@ -94,15 +94,27 @@ Judge each place ONLY from the facts listed for it
 Answer for every numbered place.
 `.trim();
 
+/** The question's first lines: the person's own words, then the wish as understood (exported for tests). */
+export function askedFor(request: string, wish = ""): string {
+  return `The person asked for: "${request}"` + (wish.trim() ? `\nTheir wish: "${wish.trim()}"` : "");
+}
+
 /**
  * `request` is the person's own words for the place ("a modern art museum"), so a wrong split into kind and wish
- * cannot change the question. `mode` "kind" asks only whether each place is the kind asked for (SYSTEM_KIND).
+ * cannot change the question. The words do not always hold the wish ("a grocery store, preferably Profi" can come
+ * back as "grocery store" + wish "Profi"), so the wish is sent too. `mode` "kind" asks only whether each place is
+ * the kind asked for (SYSTEM_KIND).
  */
-export async function checkWish(request: string, places: WishFacts[], mode: "wish" | "kind" = "wish"): Promise<Map<string, WishFit>> {
+export async function checkWish(
+  request: string,
+  places: WishFacts[],
+  mode: "wish" | "kind" = "wish",
+  wish = "",
+): Promise<Map<string, WishFit>> {
   const system = mode === "kind" ? SYSTEM_KIND : SYSTEM;
   const result = new Map<string, WishFit>(places.map((p) => [p.id, "unknown"]));
   if (!request.trim() || places.length === 0) return result;
-  const listing = `The person asked for: "${request}"\n\n${places.map((p, i) => describe(p, i + 1)).join("\n")}`;
+  const listing = `${askedFor(request, wish)}\n\n${places.map((p, i) => describe(p, i + 1)).join("\n")}`;
   const model = llmModel();
   const out = await cached("llm-wish", { model, ...llmCacheExtra(), system, listing }, async () => {
     const res = await openai().responses.create({

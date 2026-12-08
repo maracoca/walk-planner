@@ -83,3 +83,17 @@ test("an OSM kind contained in a more specific kind of the same item is broader"
   ] };
   assert.equal(broaderOsmKinds(cafe).size, 0);
 });
+
+test("any shop is broader than supermarket, though both have one tag", () => {
+  const item: Item = { ...askFor(["grocery store"]), osm: [
+    { presetId: "shop/supermarket", name: "Supermarket", tags: { shop: "supermarket" } },
+    { presetId: "shop", name: "Shop", tags: { shop: "*" } },
+  ] };
+  assert.deepEqual([...broaderOsmKinds(item)], [1]);
+  // The same kind twice: neither is broader than the other.
+  const twice: Item = { ...askFor(["shop"]), osm: [
+    { presetId: "shop", name: "Shop", tags: { shop: "*" } },
+    { presetId: "shop", name: "Shop", tags: { shop: "*" } },
+  ] };
+  assert.equal(broaderOsmKinds(twice).size, 0);
+});

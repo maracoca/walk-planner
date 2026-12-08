@@ -146,16 +146,16 @@ export function googleText(item: Item, type: string): string {
 }
 
 /**
- * OSM kinds of the item that a more specific kind of the same item contains (general "pitch" next to "soccer
- * pitch": every soccer pitch is a pitch, not the other way round). Places matched only by these may be another kind.
+ * OSM kinds of the item that contain a more specific kind of the same item (general "pitch" next to "soccer pitch",
+ * any "shop" next to "supermarket": every supermarket is a shop, not the other way round). Places matched only by
+ * these may be another kind.
  */
 export function broaderOsmKinds(item: Item): Set<number> {
   const covers = (general: Record<string, string>, specific: Record<string, string>) =>
     Object.entries(general).every(([k, v]) => specific[k] !== undefined && (v === "*" || specific[k] === v));
   const out = new Set<number>();
   item.osm.forEach((k, i) => {
-    const n = Object.keys(k.tags).length;
-    if (item.osm.some((other, j) => j !== i && Object.keys(other.tags).length > n && covers(k.tags, other.tags))) out.add(i);
+    if (item.osm.some((other, j) => j !== i && covers(k.tags, other.tags) && !covers(other.tags, k.tags))) out.add(i);
   });
   return out;
 }
@@ -282,7 +282,7 @@ export async function findCandidates(
 
       // Check the places closest to the route against the wish.
       const nearest = [...fitting].sort((a, b) => detour(a) - detour(b)).slice(0, PARAMS.wishCheckMaxCandidates.value);
-      const fits = await checkWish(item.phrase, nearest.map(factsFor));
+      const fits = await checkWish(item.phrase, nearest.map(factsFor), "wish", item.details);
       for (const c of nearest) c.wish = fits.get(c.id) ?? "unknown";
       // Places that clearly do not fit are dropped; confirmed ones are preferred, not required (a bonus, see choosePool).
       const possible = nearest.filter((c) => c.wish !== "no");
