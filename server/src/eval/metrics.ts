@@ -50,6 +50,8 @@ export interface Produced {
   items: ProducedItem[];
   street: ExpectedStreet[];
   unsupported: string[];
+  /** The OSM kinds offered for each item and how they were chosen (understanding's kindChoices). */
+  kindChoices?: Array<{ itemId: string; by: "shortcut" | "llm"; options: Array<{ tags: Record<string, string> }> }>;
 }
 
 /** The parts of a plan the planning facts look at. */
@@ -217,6 +219,10 @@ export interface CaseUnderstandingScore {
   fields: Record<FieldName, FieldScore>;
   /** OSM kinds of matched items, and how many of them fit an expected tag (an item matches on any one kind). */
   kinds: { fitting: number; total: number };
+  /** Expected items with a fitting kind among the options the LLM could choose from (the closest by meaning). */
+  shortlist: { hit: number; n: number };
+  /** Items whose kinds were taken without asking the LLM, and how many of them match an expected item. */
+  shortcut: { correct: number; n: number };
   wishPairs: WishPair[];
   street: { matched: number; produced: number; expected: number };
   streetProperty: { matched: number; produced: number; expected: number };
@@ -292,6 +298,25 @@ export function scoreUnderstanding(expected: Expected, produced: Produced): Case
     return { ...pair, what: e.what ?? e.tags.join("|"), label: p.label ?? p.id, fields: res };
   });
 
+  // Options of the paired produced item; an unmatched expected item may have been meant by any unmatched produced item.
+  const optionsOf = (k: number) => produced.kindChoices?.find((c) => c.itemId === produced.items[k].id)?.options ?? [];
+  const unpaired = produced.items.map((_, k) => k).filter((k) => !pairs.some((p) => p.produced === k));
+  const shortlist = { hit: 0, n: 0 };
+  const shortcut = { correct: 0, n: 0 };
+  if (produced.kindChoices) {
+    expected.items.forEach((e, j) => {
+      const pair = pairs.find((p) => p.expected === j);
+      const options = pair ? optionsOf(pair.produced) : unpaired.flatMap(optionsOf);
+      shortlist.n++;
+      if (options.some((o) => e.tags.some((t) => kindTagMatch(o.tags, t) > 0))) shortlist.hit++;
+    });
+    produced.items.forEach((it, k) => {
+      if (produced.kindChoices!.find((c) => c.itemId === it.id)?.by !== "shortcut") return;
+      shortcut.n++;
+      if (pairs.some((p) => p.produced === k)) shortcut.correct++;
+    });
+  }
+
   const expUns = expected.unsupported.length > 0;
   const prodUns = produced.unsupported.length > 0;
   return {
@@ -301,6 +326,8 @@ export function scoreUnderstanding(expected: Expected, produced: Produced): Case
     pairs: scoredPairs,
     fields,
     kinds,
+    shortlist,
+    shortcut,
     wishPairs,
     street: setOverlap(produced.street.map(streetKey), expected.street.map(streetKey)),
     streetProperty: setOverlap(produced.street.map((s) => s.property), expected.street.map((s) => s.property)),
@@ -322,6 +349,10 @@ export interface UnderstandingSummary {
   items: PRF;
   /** Of the OSM kinds the app chose for matched items, the share that fit an expected tag. */
   kindPrecision: Ratio;
+  /** Expected items with a fitting kind among the options; null counts when understanding gave no options. */
+  shortlistRecall: Ratio;
+  /** Of the items whose kinds were taken without asking the LLM, the share that match an expected item. */
+  shortcutAccuracy: Ratio;
   fields: Record<FieldName, Ratio>;
   street: PRF;
   streetProperty: PRF;
@@ -344,6 +375,8 @@ export function summarizeUnderstanding(scores: CaseUnderstandingScore[]): Unders
     cases: scores.length,
     items: prf(sum((s) => s.itemsMatched), sum((s) => s.itemsProduced), sum((s) => s.itemsExpected)),
     kindPrecision: ratio(sum((s) => s.kinds.fitting), sum((s) => s.kinds.total)),
+    shortlistRecall: ratio(sum((s) => s.shortlist?.hit ?? 0), sum((s) => s.shortlist?.n ?? 0)),
+    shortcutAccuracy: ratio(sum((s) => s.shortcut?.correct ?? 0), sum((s) => s.shortcut?.n ?? 0)),
     fields,
     street: prf(sum((s) => s.street.matched), sum((s) => s.street.produced), sum((s) => s.street.expected)),
     streetProperty: prf(

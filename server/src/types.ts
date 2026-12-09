@@ -42,4 +42,16 @@ export interface Understanding {
   notices: string[];
   /** Street wishes that are not on the menu, in the model's words (also listed in notices). */
   unsupported: string[];
+  /** How each item's OSM kinds were chosen, for the evaluation. */
+  kindChoices?: KindChoice[];
+}
+
+/**
+ * The OSM kinds closest in meaning to an item's search words (the options), and whether its kinds were taken
+ * without asking the LLM because one option was clearly ahead ("shortcut") or picked by the LLM.
+ */
+export interface KindChoice {
+  itemId: string;
+  by: "shortcut" | "llm";
+  options: Array<{ presetId: string; tags: Record<string, string> }>;
 }

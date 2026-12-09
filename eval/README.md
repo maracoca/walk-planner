@@ -115,6 +115,8 @@ Similar meanings in other words are fine and are exactly what should be tested (
 - **Item precision**: of the items the app produced, how many match an expected item. Low = the app invents or splits items.
 - **Item recall**: of the expected items, how many the app found. Low = the app misses or merges items. **F1** combines the two.
 - **Kinds**: of the OSM kinds the app chose for matched items, how many fit an expected tag. An item already matches on one good kind, so this shows extra, wrong kinds (e.g. "cafe" added to "something to eat" when only restaurants were expected).
+- **Shortlist**: of the expected items, how many had a fitting OSM kind among the options closest in meaning to the search words (the options the LLM chooses from). It measures the embedding search on its own: a kind missing here cannot be chosen. For an unmatched expected item, the options of every unmatched app item count.
+- **Shortcut**: of the app items whose kinds were taken without asking the LLM (one option clearly closest), how many match an expected item.
 - **required / count / pace / visit**: for matched items whose expected item states the field, how often the app's value is the same. A `count` of null is read as 1 (the app's default).
 - **order**: for matched items whose expected item states it: expected null needs app null; expected a number needs an app number that puts the item before/with/after every other ordered matched item the same way as expected (relative order, so 2,3 is as good as 1,2).
 - **wish**: for matched items whose expected item states it: expected null needs empty app details, expected a wish needs non-empty details. It does not judge the wording; the pairs are printed so you can read them.
@@ -130,3 +132,12 @@ Similar meanings in other words are fine and are exactly what should be tested (
 - **Stops per plan** and **skipped items** by reason (`no_candidates`, `no_match`, `unreachable`, `over_budget`, `optional_too_far`, `closed`).
 - **Street coverage**: for each street property the app asked for, the mean share of the route that is good / bad / unknown on the map, over the plans that asked for it.
 - **Times**: understanding and planning time per case (mean, median, max). They include API waiting only for answers that were not already saved, so compare times between runs with the same cache state.
+
+## Outside check: OverpassNL
+
+`npm run eval:overpassnl -- [--label name] [--limit n] [--concurrency n]` downloads OverpassNL (Staniek et al., TACL 2024)
+into `eval/external/` (git-ignored: the dataset has no licence file, so it is never copied into the repository), keeps the
+~760 requests that look for one kind of place, and runs the understanding step alone on them: is one of the chosen OSM
+kinds the dataset's tag? It reports the same kind numbers as the dev set (found, kinds fit, shortlist, shortcut), per
+split of the dataset. Use it as a check after a change to kind matching, not as something to tune on. `PRESET_INDEX_DIR`
+runs it against another preset index.

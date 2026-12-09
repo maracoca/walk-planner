@@ -167,7 +167,7 @@ async function runCase(c: EvalCase, deps: Deps): Promise<CaseResult> {
   }
   out.timing.understandMs = Math.round(performance.now() - t);
   out.understanding = u;
-  const produced: Produced = { items: u.items, street: u.street, unsupported: u.unsupported };
+  const produced: Produced = { items: u.items, street: u.street, unsupported: u.unsupported, kindChoices: u.kindChoices };
   const us = scoreUnderstanding(c.expected, produced);
   out.scores.understanding = us;
 
@@ -241,6 +241,8 @@ function printRun(results: CaseResult[], summary: ReturnType<typeof summarize>) 
   console.log(`\nUnderstanding (micro-averaged over ${U.cases} understood case(s); ${summary.understandErrors} understand error(s) excluded)`);
   console.log(`  items       precision ${pct(U.items.precision)}  recall ${pct(U.items.recall)}  F1 ${num(U.items.f1, 3)}`);
   console.log(`  kinds       ${pct(U.kindPrecision)} of the OSM kinds chosen for matched items fit an expected tag`);
+  console.log(`  shortlist   ${pct(U.shortlistRecall)} of expected items had a fitting kind among the ${PARAMS.presetTopK.value} options`);
+  console.log(`  shortcut    ${pct(U.shortcutAccuracy)} of the items whose kinds were taken without asking the LLM match an expected item`);
   for (const f of FIELD_NAMES) console.log(`  ${f.padEnd(10)}  ${pct(U.fields[f])}  (matched items whose expected item states it)`);
   console.log(`  street      precision ${pct(U.street.precision)}  recall ${pct(U.street.recall)}  F1 ${num(U.street.f1, 3)}  (property+mode)`);
   console.log(`  street prop precision ${pct(U.streetProperty.precision)}  recall ${pct(U.streetProperty.recall)}  F1 ${num(U.streetProperty.f1, 3)}`);
@@ -348,6 +350,7 @@ const run = {
     llmModel: llmModel(),
     llmReasoningEffort: llmReasoningEffort(),
     embeddingModel: embeddingModel(),
+    presetIndex: process.env.PRESET_INDEX_DIR?.trim() || "default",
     cacheMode,
     concurrency: args.concurrency,
     params: PARAMS,

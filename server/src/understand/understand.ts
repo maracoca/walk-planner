@@ -14,7 +14,7 @@
  */
 import { PARAMS } from "../params.js";
 import { STREET_PROPERTIES, streetProperty, type StreetPropertyId } from "../routing/streetProperties.js";
-import type { Item, OsmKind, Pace, StreetPreference, TypicalVisit, Understanding } from "../types.js";
+import type { Item, KindChoice, OsmKind, Pace, StreetPreference, TypicalVisit, Understanding } from "../types.js";
 import { cached } from "../apiCache.js";
 import { embed, llmCacheExtra, llmModel, llmParams, openai } from "./openai.js";
 import { indexes, search, type Match } from "./vocabulary.js";
@@ -274,6 +274,7 @@ export async function understand(request: string, ends: Endpoints = {}): Promise
     if (o && (g || noGoogle) && !it.details) return { osm: [o.entry.id], google: g ? [g.entry.id] : [] };
     return null;
   });
+  const byShortcut = chosen.map((c) => c !== null);
   const unclear = chosen.map((c, i) => (c ? -1 : i)).filter((i) => i >= 0);
   if (unclear.length) {
     const picks = await pickKinds(
@@ -329,5 +330,10 @@ export async function understand(request: string, ends: Endpoints = {}): Promise
   }
   for (const u of parsed.unsupported) notices.push(`Street wish not supported yet: ${u}.`);
 
-  return { items, street, notices, unsupported: [...parsed.unsupported] };
+  const kindChoices: KindChoice[] = items.map((it, i) => ({
+    itemId: it.id,
+    by: byShortcut[i] ? "shortcut" : "llm",
+    options: cands[i].osm.map((m) => ({ presetId: m.entry.id, tags: m.entry.tags })),
+  }));
+  return { items, street, notices, unsupported: [...parsed.unsupported], kindChoices };
 }

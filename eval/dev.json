@@ -1241,5 +1241,265 @@
       "unsupported": []
     },
     "notes": "negative check: a relaxed mood is not a street preference; a place only looked at in passing is brief"
+  },
+  {
+    "id": "dev-36",
+    "request": "I want to buy a chocolate",
+    "origin": "Piața Cipariu, Cluj-Napoca",
+    "destination": "Piața Mihai Viteazul, Cluj-Napoca",
+    "budgetMinutes": 30,
+    "departAt": "2026-12-05T20:19:00+02:00",
+    "expected": {
+      "items": [
+        {
+          "what": "chocolate",
+          "tags": [
+            "shop=chocolate",
+            "shop=confectionery",
+            "shop=supermarket",
+            "shop=convenience",
+            "shop=kiosk"
+          ],
+          "required": true,
+          "order": null,
+          "count": 1,
+          "pace": "normal",
+          "visit": "short",
+          "wish": null
+        }
+      ],
+      "street": [],
+      "unsupported": []
+    },
+    "notes": "a need, not a kind of place: a supermarket or a kiosk sells chocolate too"
+  },
+  {
+    "id": "dev-37",
+    "request": "I want to buy a chocolate from a store",
+    "origin": "Piața Cipariu, Cluj-Napoca",
+    "destination": "Piața Mihai Viteazul, Cluj-Napoca",
+    "budgetMinutes": 30,
+    "departAt": "2026-12-05T20:19:00+02:00",
+    "expected": {
+      "items": [
+        {
+          "what": "chocolate",
+          "tags": [
+            "shop=chocolate",
+            "shop=confectionery",
+            "shop=supermarket",
+            "shop=convenience",
+            "shop=kiosk"
+          ],
+          "required": true,
+          "order": null,
+          "count": 1,
+          "pace": "normal",
+          "visit": "short",
+          "wish": null
+        }
+      ],
+      "street": [],
+      "unsupported": []
+    },
+    "notes": "the same need; \"from a store\" should widen it to ordinary shops"
+  },
+  {
+    "id": "dev-38",
+    "request": "I want to go to a store",
+    "origin": "Piața Cipariu, Cluj-Napoca",
+    "destination": "Piața Mihai Viteazul, Cluj-Napoca",
+    "budgetMinutes": 30,
+    "departAt": "2026-12-05T20:19:00+02:00",
+    "expected": {
+      "items": [
+        {
+          "what": "store",
+          "tags": [
+            "shop=supermarket",
+            "shop=convenience",
+            "shop=general",
+            "shop=department_store",
+            "shop=variety_store"
+          ],
+          "required": true,
+          "order": null,
+          "count": 1,
+          "pace": "normal",
+          "visit": "short",
+          "wish": null
+        }
+      ],
+      "street": [],
+      "unsupported": []
+    },
+    "notes": "a vague word: a shop for everyday goods, not a warehouse"
+  },
+  {
+    "id": "dev-39",
+    "request": "I want to go to a grocery store",
+    "origin": "Piața Cipariu, Cluj-Napoca",
+    "destination": "Piața Mihai Viteazul, Cluj-Napoca",
+    "budgetMinutes": 30,
+    "departAt": "2026-12-05T20:19:00+02:00",
+    "expected": {
+      "items": [
+        {
+          "what": "grocery store",
+          "tags": [
+            "shop=supermarket",
+            "shop=convenience",
+            "shop=greengrocer"
+          ],
+          "required": true,
+          "order": null,
+          "count": 1,
+          "pace": "normal",
+          "visit": "short",
+          "wish": null
+        }
+      ],
+      "street": [],
+      "unsupported": []
+    },
+    "notes": "a generic Shop kind can bring in places of another kind (a beauty salon)"
+  },
+  {
+    "id": "dev-40",
+    "request": "I want to go to a grocery store, preferable profi",
+    "origin": "Piața Cipariu, Cluj-Napoca",
+    "destination": "Piața Mihai Viteazul, Cluj-Napoca",
+    "budgetMinutes": 30,
+    "departAt": "2026-12-05T20:19:00+02:00",
+    "expected": {
+      "items": [
+        {
+          "what": "grocery store",
+          "tags": [
+            "shop=supermarket",
+            "shop=convenience",
+            "shop=greengrocer"
+          ],
+          "required": true,
+          "order": null,
+          "count": 1,
+          "pace": "normal",
+          "visit": "short",
+          "wish": "Profi"
+        }
+      ],
+      "street": [],
+      "unsupported": []
+    },
+    "notes": "a brand as a soft wish (\"preferably\")"
+  },
+  {
+    "id": "dev-41",
+    "request": "On my way to the park I would like to see some outdoor art, like statues or murals",
+    "origin": "Piața Unirii, Cluj-Napoca",
+    "destination": "Parcul Central Simion Bărnuțiu, Cluj-Napoca",
+    "budgetMinutes": 40,
+    "departAt": "2026-12-08T15:00:00+02:00",
+    "expected": {
+      "items": [
+        {
+          "what": "outdoor art",
+          "tags": [
+            "tourism=artwork"
+          ],
+          "required": true,
+          "order": null,
+          "count": 1,
+          "pace": "normal",
+          "visit": "brief",
+          "wish": "outdoor"
+        }
+      ],
+      "street": [],
+      "unsupported": []
+    },
+    "notes": "public art outdoors (statues, murals) should be tourism=artwork, not a gallery: the specific wording of OverpassNL's ambiguous \"artworks\" (E30); the park is the end, not an item"
+  },
+  {
+    "id": "dev-42",
+    "request": "On my way to the park I would like to see some artworks",
+    "origin": "Piața Unirii, Cluj-Napoca",
+    "destination": "Parcul Central Simion Bărnuțiu, Cluj-Napoca",
+    "budgetMinutes": 40,
+    "departAt": "2026-12-08T15:00:00+02:00",
+    "expected": {
+      "items": [
+        {
+          "what": "art",
+          "tags": [
+            "tourism=artwork",
+            "tourism=gallery"
+          ],
+          "required": true,
+          "order": null,
+          "count": 1,
+          "pace": "normal",
+          "wish": null
+        }
+      ],
+      "street": [],
+      "unsupported": []
+    },
+    "notes": "\"artworks\" is ambiguous: public art outdoors and art in a gallery are both fine (see dev-41 for the outdoor wording)"
+  },
+  {
+    "id": "dev-43",
+    "request": "On my way to the park I would like to see some artwork",
+    "origin": "Piața Unirii, Cluj-Napoca",
+    "destination": "Parcul Central Simion Bărnuțiu, Cluj-Napoca",
+    "budgetMinutes": 40,
+    "departAt": "2026-12-08T15:00:00+02:00",
+    "expected": {
+      "items": [
+        {
+          "what": "art",
+          "tags": [
+            "tourism=artwork",
+            "tourism=gallery"
+          ],
+          "required": true,
+          "order": null,
+          "count": 1,
+          "pace": "normal",
+          "wish": null
+        }
+      ],
+      "street": [],
+      "unsupported": []
+    },
+    "notes": "same as dev-42 in the singular"
+  },
+  {
+    "id": "dev-44",
+    "request": "On my way to the park I would like to see some art",
+    "origin": "Piața Unirii, Cluj-Napoca",
+    "destination": "Parcul Central Simion Bărnuțiu, Cluj-Napoca",
+    "budgetMinutes": 40,
+    "departAt": "2026-12-08T15:00:00+02:00",
+    "expected": {
+      "items": [
+        {
+          "what": "art",
+          "tags": [
+            "tourism=gallery",
+            "tourism=museum",
+            "tourism=artwork"
+          ],
+          "required": true,
+          "order": null,
+          "count": 1,
+          "pace": "normal",
+          "wish": null
+        }
+      ],
+      "street": [],
+      "unsupported": []
+    },
+    "notes": "plain \"art\": a gallery, an art museum or public art are all fine"
   }
 ]
