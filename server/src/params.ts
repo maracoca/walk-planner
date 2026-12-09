@@ -119,6 +119,11 @@ export const PARAMS = {
     "assumed",
     "How many reviews it takes before a place's own rating counts as much as the city average (the 'm' of a Bayesian average, as in IMDb's published Top 250 formula). The median place in Cluj has about 60 reviews.",
   ),
+  kindRatingPriorPlaces: p(
+    5,
+    "assumed",
+    "How many rated places of a kind it takes before the kind's own average rating counts as much as the city average. The average of each kind is taken from the places found for that stop (Cluj, saved searches: post offices 2.6, supermarkets 3.9, cafes 4.65, dentists 5.0 on average), so a place is compared with places of its own kind, and a place without a rating counts as average for its kind.",
+  ),
   wishConfirmedBonusMinutes: p(
     5,
     "assumed",

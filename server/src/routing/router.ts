@@ -234,3 +234,28 @@ export function haversineMeters(a: { lat: number; lng: number }, b: { lat: numbe
   const h = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLng / 2) ** 2;
   return 2 * R * Math.asin(Math.sqrt(h));
 }
+
+/**
+ * When the required street properties leave no walk from `from` to `to`, turns the fewest of them into preferences
+ * (the walk then avoids those streets where it can, instead of failing). Returns the preferences to use and the
+ * properties that were loosened (empty when the requirements already allow a walk).
+ */
+export function relaxUntilConnected(
+  graph: StreetGraph,
+  prefs: StreetPreference[],
+  from: number,
+  to: number,
+): { prefs: StreetPreference[]; relaxed: StreetPreference["property"][] } {
+  const connected = (p: StreetPreference[]) => Number.isFinite(shortestTree(graph, costModel(graph, p, 1), from, [to]).meters[to]);
+  if (connected(prefs)) return { prefs, relaxed: [] };
+  const required = prefs.filter((p) => p.mode === "require").map((p) => p.property);
+  // Smallest sets first, so as many requirements as possible are kept.
+  const subsets: string[][] = [[]];
+  for (const r of required) for (const s of [...subsets]) subsets.push([...s, r]);
+  subsets.sort((a, b) => a.length - b.length);
+  for (const loosen of subsets.slice(1)) {
+    const tried = prefs.map((p) => (loosen.includes(p.property) ? { ...p, mode: "prefer" as const } : p));
+    if (connected(tried)) return { prefs: tried, relaxed: loosen as StreetPreference["property"][] };
+  }
+  return { prefs, relaxed: [] };
+}

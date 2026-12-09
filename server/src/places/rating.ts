@@ -14,3 +14,16 @@ export function adjustedRating(rating: number | null, reviews: number | null, ci
   const m = PARAMS.ratingPriorReviews.value;
   return (n * rating + m * mean) / (n + m);
 }
+
+/**
+ * Average rating of one kind of place, from the rated places found for it, pulled towards the city average when
+ * few are rated (a Bayesian average over places, with params.kindRatingPriorPlaces as its "m").
+ * Kinds differ a lot (supermarkets 3.9, cafes 4.65 in Cluj), so with one city-wide average every rated
+ * supermarket looked worse than an unrated one.
+ */
+export function kindRatingMean(ratings: Array<number | null>, cityMean?: number): number {
+  const base = cityMean ?? PARAMS.ratingPriorMean.value;
+  const rated = ratings.filter((r): r is number => r != null);
+  const k = PARAMS.kindRatingPriorPlaces.value;
+  return (rated.reduce((s, r) => s + r, 0) + k * base) / (rated.length + k);
+}

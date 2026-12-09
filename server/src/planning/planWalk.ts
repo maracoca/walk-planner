@@ -15,6 +15,7 @@ import {
   haversineMeters,
   pathPoints,
   pathTo,
+  relaxUntilConnected,
   shortestTree,
   walkLeg,
   type Coverage,
@@ -26,6 +27,7 @@ import { plan, type PlanCandidate, type PlanInput, type SkipReason } from "./pla
 import { minimumStay } from "./stays.js";
 import { adjustedRating } from "../places/rating.js";
 import { questionRules, streetQuestions } from "../osm/streetQuestions.js";
+import { streetProperty } from "../routing/streetProperties.js";
 
 export type LocationInput = { text: string } | { lat: number; lng: number; label?: string };
 
@@ -121,6 +123,10 @@ export async function preparePlan(city: CityData, req: PlanRequest, options: Pla
   if (!so) throw new UserError(`"${origin.name}" is outside this city's walking map.`);
   if (!sd) throw new UserError(`"${dest.name}" is outside this city's walking map.`);
 
+  // Required streets that leave no walk at all become preferences (the plan says so), instead of no plan.
+  const { prefs: street, relaxed } = relaxUntilConnected(city.graph, req.street, so.node, sd.node);
+  req = { ...req, street };
+
   const found = await findCandidates(city, req.items, origin, dest, budget, startMs);
 
   // Points: 0 = start, 1 = end, then reachable candidates.
@@ -137,7 +143,7 @@ export async function preparePlan(city: CityData, req: PlanRequest, options: Pla
       const g = c.google;
       list.push({
         point: snaps.length - 1,
-        rating: adjustedRating(c.rating, c.ratingCount, city.config.ratingMean),
+        rating: adjustedRating(c.rating, c.ratingCount, f.ratingMean),
         bonusMinutes: c.wish === "yes" ? PARAMS.wishConfirmedBonusMinutes.value : 0,
         isOpen: g ? (arrive, stay) => openFor(g, startMs, arrive, stay) : undefined,
       });
@@ -191,11 +197,12 @@ export async function preparePlan(city: CityData, req: PlanRequest, options: Pla
     costMinutes: joint ? costMinutes : undefined,
     budgetMinutes: budget,
   };
-  return { budget, startMs, origin, dest, so, sd, found, snaps, pointPlace, unreachableItems, hard, prefModel, input };
+  return { budget, startMs, origin, dest, so, sd, found, snaps, pointPlace, unreachableItems, hard, prefModel, input, street, relaxed };
 }
 
 export async function planWalk(city: CityData, req: PlanRequest, options: PlanOptions = {}) {
-  const { budget, origin, dest, so, sd, found, snaps, pointPlace, unreachableItems, hard, prefModel, input } = await preparePlan(city, req, options);
+  const { budget, origin, dest, so, sd, found, snaps, pointPlace, unreachableItems, hard, prefModel, input, street, relaxed } = await preparePlan(city, req, options);
+  req = { ...req, street };
   const graph = city.graph;
   const result = plan(input);
 
@@ -280,6 +287,11 @@ export async function planWalk(city: CityData, req: PlanRequest, options: PlanOp
   });
 
   const notices: string[] = [];
+  if (relaxed.length > 0) {
+    const names = relaxed.map((id) => `"${streetProperty(id)!.label}"`).join(" and ");
+    const these = relaxed.length > 1 ? "these are wishes" : "this is a wish";
+    notices.push(`No walk to the end keeps to ${names} all the way, so ${these} here, not a must: the route keeps to ${relaxed.length > 1 ? "them" : "it"} where it can.`);
+  }
   req.items.forEach((item, i) => {
     if (!item.details.trim()) return;
     const unconfirmed = result.stops.filter((s) => s.itemIndex === i && pointPlace[s.point]?.wish !== "yes");

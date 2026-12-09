@@ -20,7 +20,7 @@ import type { Item } from "../types.js";
 import { openFor, searchPlaces, type GooglePlace } from "./google.js";
 import { minimumStay } from "../planning/stays.js";
 import { checkWish, type WishFit } from "./wishCheck.js";
-import { adjustedRating } from "./rating.js";
+import { adjustedRating, kindRatingMean } from "./rating.js";
 
 export interface Candidate {
   id: string;
@@ -48,6 +48,8 @@ export interface ItemCandidates {
    * no_match: every place checked clearly does not fit. Places that clearly do not fit are always dropped.
    */
   wishStatus: "none" | "confirmed" | "unconfirmed" | "no_match";
+  /** Average rating of this item's kind of place, from the places found for it (see kindRatingMean). */
+  ratingMean: number;
   /**
    * Places found but dropped before shortlisting: they can never fit (see canFit), or they were found through a
    * broader Google type and are clearly another kind of place than asked.
@@ -278,7 +280,9 @@ export async function findCandidates(
         }
       }
 
-      if (!hasWish || fitting.length === 0) return { candidates: choosePool(fitting, detour, city.config.ratingMean), cityCount, wishStatus: "none" as const, dropped };
+      // Ratings are compared within this kind of place: a 3.9 supermarket is average for a supermarket.
+      const ratingMean = kindRatingMean(fitting.map((c) => c.rating), city.config.ratingMean);
+      if (!hasWish || fitting.length === 0) return { candidates: choosePool(fitting, detour, ratingMean), cityCount, wishStatus: "none" as const, dropped, ratingMean };
 
       // Check the places closest to the route against the wish.
       const nearest = [...fitting].sort((a, b) => detour(a) - detour(b)).slice(0, PARAMS.wishCheckMaxCandidates.value);
@@ -286,9 +290,9 @@ export async function findCandidates(
       for (const c of nearest) c.wish = fits.get(c.id) ?? "unknown";
       // Places that clearly do not fit are dropped; confirmed ones are preferred, not required (a bonus, see choosePool).
       const possible = nearest.filter((c) => c.wish !== "no");
-      if (possible.length === 0) return { candidates: [], cityCount, wishStatus: "no_match" as const, dropped };
+      if (possible.length === 0) return { candidates: [], cityCount, wishStatus: "no_match" as const, dropped, ratingMean };
       const wishStatus = possible.some((c) => c.wish === "yes") ? ("confirmed" as const) : ("unconfirmed" as const);
-      return { candidates: choosePool(possible, detour, city.config.ratingMean), cityCount, wishStatus, dropped };
+      return { candidates: choosePool(possible, detour, ratingMean), cityCount, wishStatus, dropped, ratingMean };
     }),
   );
 }

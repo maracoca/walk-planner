@@ -13,6 +13,7 @@
     "eval": "tsx src/eval/runEval.ts",
     "eval:check": "tsx src/eval/runEval.ts --check",
     "eval:overpassnl": "tsx src/eval/runOverpassNL.ts",
+    "export:streets": "tsx src/data/exportStreets.ts",
     "report:street-tags": "tsx src/data/streetTagReport.ts",
     "report:street-tags-world": "tsx src/data/worldStreetTags.ts",
     "bench:planner": "tsx src/eval/planner/benchPlanner.ts",

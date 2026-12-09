@@ -25,3 +25,24 @@ test("with m reviews the rating sits halfway between its own value and the avera
   const m = PARAMS.ratingPriorReviews.value;
   assert.ok(Math.abs(adjustedRating(5, m) - (5 + mean) / 2) < 1e-9);
 });
+
+test("a kind's average comes from its own rated places, pulled to the city average when few", async () => {
+  const { kindRatingMean } = await import("../src/places/rating.js");
+  const k = PARAMS.kindRatingPriorPlaces.value;
+  assert.equal(kindRatingMean([], 4.35), 4.35);
+  assert.equal(kindRatingMean([null, null], 4.35), 4.35);
+  const many = Array(200).fill(3.9);
+  assert.ok(Math.abs(kindRatingMean(many, 4.35) - 3.9) < 0.02);
+  // With k rated places, halfway between their average and the city's.
+  assert.ok(Math.abs(kindRatingMean(Array(k).fill(3.9), 4.35) - (3.9 + 4.35) / 2) < 1e-9);
+});
+
+test("a well-reviewed supermarket beats an unrated one once compared with supermarkets", async () => {
+  const { kindRatingMean } = await import("../src/places/rating.js");
+  const profi = (city?: number) => adjustedRating(3.8, 547, city);
+  // City-wide average: the unrated place (4.35) wins.
+  assert.ok(profi(4.35) < adjustedRating(null, null, 4.35));
+  // Supermarket average: a 4.0 with many reviews beats an unrated supermarket.
+  const mean = kindRatingMean(Array(30).fill(3.9), 4.35);
+  assert.ok(adjustedRating(4.0, 500, mean) > adjustedRating(null, null, mean));
+});
