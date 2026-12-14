@@ -49,7 +49,7 @@ type Kind = (typeof KINDS)[number];
 export async function appProblems(
   city: CityData,
   opts: AppProblemOptions,
-): Promise<{ problems: StoredProblem[]; requests: PlanRequest[]; googleSearchesPlanned: number; skipped: number }> {
+): Promise<{ problems: StoredProblem[]; requests: PlanRequest[]; googleSearchesPlanned: number; skipped: number; unsaved: number }> {
   const r = rng(opts.seed);
   const mpm = metersPerMinute();
   const g = city.graph;
@@ -115,6 +115,7 @@ export async function appProblems(
   /** The request behind each problem (same order), for runs that go through the whole app pipeline. */
   const requests: PlanRequest[] = [];
   let skipped = 0;
+  let unsaved = 0;
   for (const [n, pl] of plans.entries()) {
     const pair = pairs[pl.pair];
     const request: PlanRequest = {
@@ -128,8 +129,10 @@ export async function appProblems(
     let prep: Awaited<ReturnType<typeof preparePlan>>;
     try {
       prep = await preparePlan(city, request);
-    } catch {
-      skipped++;
+    } catch (e) {
+      // With API_CACHE=replay, a request whose searches were never saved is not a missing walking connection.
+      if (e instanceof Error && e.message.includes("API_CACHE=replay")) unsaved++;
+      else skipped++;
       continue;
     }
     const { input, found, pointPlace, startMs } = prep;
@@ -165,5 +168,5 @@ export async function appProblems(
     });
     requests.push(request);
   }
-  return { problems, requests, googleSearchesPlanned: searches.size, skipped };
+  return { problems, requests, googleSearchesPlanned: searches.size, skipped, unsaved };
 }

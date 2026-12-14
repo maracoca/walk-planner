@@ -6,7 +6,10 @@
  *   1. small random problems (straight-line times, from a seed) — is each planner's plan the best one?
  *   2. realistic problems on the city's real places and street walking times — quality and speed;
  *   3. growing numbers of stops — how the exact planner's run time grows.
- * No LLM and no network. Writes eval/planner-runs/<time>_planner.json (all numbers),
+ * Saved answers only (API_CACHE=replay): no new Google or LLM calls; a city problem whose answers were never saved is
+ * left out and counted. (Before E37 each start/end pair and kind of place needed one Google search, so their number
+ * could be capped in advance; the focused search draws a box per request, so a new run could make hundreds of new
+ * searches, as one did on 2026-12-10.) Writes eval/planner-runs/<time>_planner.json (all numbers),
  * <time>_planner.md (tables) and <time>_problems.json (the city problems, so they can be re-run).
  */
 import "dotenv/config";
@@ -27,6 +30,7 @@ import { STREET_PROPERTIES, type StreetPropertyId } from "../../routing/streetPr
 
 const ROOT = fileURLToPath(new URL("../../../../", import.meta.url));
 const OUT_DIR = path.join(ROOT, "eval", "planner-runs");
+process.env.API_CACHE = "replay";
 const quick = process.argv.includes("--quick");
 const argValue = (name: string): string | undefined => {
   const i = process.argv.indexOf(name);
@@ -43,7 +47,7 @@ const NAMES = Object.keys(PLANNERS);
 
 function scoreOf(input: PlanInput, res: PlanResult): number[] {
   const req = res.stops.filter((s) => input.items[s.itemIndex].required).length;
-  const value = res.stops.reduce((sum, s) => sum + placeValue(input.candidates[s.itemIndex][s.candidateIndex]), 0);
+  const value = res.stops.reduce((sum, s) => sum + placeValue(input.candidates[s.itemIndex][s.candidateIndex], res.minutesPerStar), 0);
   return [-req, -(res.stops.length - req), res.walkMinutes - value];
 }
 
@@ -141,7 +145,7 @@ const DEPARTURES = ["2026-11-23T09:00:00+02:00", "2026-11-25T14:00:00+02:00", "2
 const appOpts = { seed: APP_SEED, pairs: quick ? 4 : PAIRS, perPair: quick ? 3 : 6, maxStops: 6, maxGoogleSearches: MAX_GOOGLE_SEARCHES, area: AREA, departures: DEPARTURES };
 console.log(`2/4 App-built problems on ${city.config.name}: ${appOpts.pairs} start/end pairs × ${appOpts.perPair} requests (seed ${APP_SEED}) ...`);
 const app = await appProblems(city, appOpts);
-console.log(`   ${app.problems.length} problems, ${app.googleSearchesPlanned} Google searches needed (saved after the first run), ${app.skipped} skipped (no walking connection)`);
+console.log(`   ${app.problems.length} problems, ${app.skipped} skipped (no walking connection), ${app.unsaved} left out (answers never saved)`);
 const cityList = app.problems;
 
 interface CityRow {

@@ -1501,5 +1501,521 @@
       "unsupported": []
     },
     "notes": "plain \"art\": a gallery, an art museum or public art are all fine"
+  },
+  {
+    "id": "dev-45",
+    "request": "I'm heading to Piața Unirii; if possible I'd like to stop at a bookshop",
+    "origin": "Piața Gării, Cluj-Napoca",
+    "destination": "Piața Unirii, Cluj-Napoca",
+    "budgetMinutes": 25,
+    "departAt": "2026-11-23T16:00:00+02:00",
+    "expected": {
+      "items": [
+        {
+          "what": "bookshop",
+          "tags": [
+            "shop=books"
+          ],
+          "required": false,
+          "order": null,
+          "count": 1,
+          "pace": "normal",
+          "wish": null
+        }
+      ],
+      "street": [],
+      "unsupported": []
+    },
+    "notes": "optional E42: only optional stop, tight limit (pair with 46, 47)"
+  },
+  {
+    "id": "dev-46",
+    "request": "I'm heading to Piața Unirii; if possible I'd like to stop at a bookshop",
+    "origin": "Piața Gării, Cluj-Napoca",
+    "destination": "Piața Unirii, Cluj-Napoca",
+    "budgetMinutes": 60,
+    "departAt": "2026-11-23T16:00:00+02:00",
+    "expected": {
+      "items": [
+        {
+          "what": "bookshop",
+          "tags": [
+            "shop=books"
+          ],
+          "required": false,
+          "order": null,
+          "count": 1,
+          "pace": "normal",
+          "wish": null
+        }
+      ],
+      "street": [],
+      "unsupported": []
+    },
+    "notes": "optional E42: same as 45, loose limit"
+  },
+  {
+    "id": "dev-47",
+    "request": "I'm heading to Piața Unirii; if possible I'd like to stop at a bookshop",
+    "origin": "Piața Gării, Cluj-Napoca",
+    "destination": "Piața Unirii, Cluj-Napoca",
+    "budgetMinutes": null,
+    "departAt": "2026-11-23T16:00:00+02:00",
+    "expected": {
+      "items": [
+        {
+          "what": "bookshop",
+          "tags": [
+            "shop=books"
+          ],
+          "required": false,
+          "order": null,
+          "count": 1,
+          "pace": "normal",
+          "wish": null
+        }
+      ],
+      "street": [],
+      "unsupported": []
+    },
+    "notes": "optional E42: same as 45, no limit"
+  },
+  {
+    "id": "dev-48",
+    "request": "I need bread from a bakery, and maybe a look in a toy shop if we have time",
+    "origin": "Strada Observatorului 34, Cluj-Napoca",
+    "destination": "Piața Mihai Viteazul, Cluj-Napoca",
+    "budgetMinutes": 40,
+    "departAt": "2026-11-24T11:00:00+02:00",
+    "expected": {
+      "items": [
+        {
+          "what": "bakery",
+          "tags": [
+            "shop=bakery"
+          ],
+          "required": true,
+          "order": null,
+          "count": 1,
+          "pace": "normal",
+          "wish": null
+        },
+        {
+          "what": "toy shop",
+          "tags": [
+            "shop=toys"
+          ],
+          "required": false,
+          "order": null,
+          "count": 1,
+          "pace": "normal",
+          "wish": null
+        }
+      ],
+      "street": [],
+      "unsupported": []
+    },
+    "notes": "optional E42: rare optional kind, tight (pair with 49)"
+  },
+  {
+    "id": "dev-49",
+    "request": "I need bread from a bakery, and maybe a look in a toy shop if we have time",
+    "origin": "Strada Observatorului 34, Cluj-Napoca",
+    "destination": "Piața Mihai Viteazul, Cluj-Napoca",
+    "budgetMinutes": 90,
+    "departAt": "2026-11-24T11:00:00+02:00",
+    "expected": {
+      "items": [
+        {
+          "what": "bakery",
+          "tags": [
+            "shop=bakery"
+          ],
+          "required": true,
+          "order": null,
+          "count": 1,
+          "pace": "normal",
+          "wish": null
+        },
+        {
+          "what": "toy shop",
+          "tags": [
+            "shop=toys"
+          ],
+          "required": false,
+          "order": null,
+          "count": 1,
+          "pace": "normal",
+          "wish": null
+        }
+      ],
+      "street": [],
+      "unsupported": []
+    },
+    "notes": "optional E42: same as 48, loose"
+  },
+  {
+    "id": "dev-50",
+    "request": "Walk me home past a pharmacy; a bike shop would be nice too, but it's not essential",
+    "origin": "Iulius Mall, Cluj-Napoca",
+    "destination": "Strada Moților 50, Cluj-Napoca",
+    "budgetMinutes": 45,
+    "departAt": "2026-11-25T17:30:00+02:00",
+    "expected": {
+      "items": [
+        {
+          "what": "pharmacy",
+          "tags": [
+            "amenity=pharmacy"
+          ],
+          "required": true,
+          "order": null,
+          "count": 1,
+          "pace": "normal",
+          "wish": null
+        },
+        {
+          "what": "bike shop",
+          "tags": [
+            "shop=bicycle"
+          ],
+          "required": false,
+          "order": null,
+          "count": 1,
+          "pace": "normal",
+          "wish": null
+        }
+      ],
+      "street": [],
+      "unsupported": []
+    },
+    "notes": "optional E42: long route, tight (pair with 51)"
+  },
+  {
+    "id": "dev-51",
+    "request": "Walk me home past a pharmacy; a bike shop would be nice too, but it's not essential",
+    "origin": "Iulius Mall, Cluj-Napoca",
+    "destination": "Strada Moților 50, Cluj-Napoca",
+    "budgetMinutes": 100,
+    "departAt": "2026-11-25T17:30:00+02:00",
+    "expected": {
+      "items": [
+        {
+          "what": "pharmacy",
+          "tags": [
+            "amenity=pharmacy"
+          ],
+          "required": true,
+          "order": null,
+          "count": 1,
+          "pace": "normal",
+          "wish": null
+        },
+        {
+          "what": "bike shop",
+          "tags": [
+            "shop=bicycle"
+          ],
+          "required": false,
+          "order": null,
+          "count": 1,
+          "pace": "normal",
+          "wish": null
+        }
+      ],
+      "street": [],
+      "unsupported": []
+    },
+    "notes": "optional E42: same as 50, loose"
+  },
+  {
+    "id": "dev-52",
+    "request": "Quick walk to the train station, past a cash machine if there's one on the way",
+    "origin": "Piața Unirii, Cluj-Napoca",
+    "destination": "Piața Gării, Cluj-Napoca",
+    "budgetMinutes": 25,
+    "departAt": "2026-11-26T08:10:00+02:00",
+    "expected": {
+      "items": [
+        {
+          "what": "cash machine",
+          "tags": [
+            "amenity=atm"
+          ],
+          "required": false,
+          "order": null,
+          "count": 1,
+          "pace": "quick",
+          "wish": null
+        }
+      ],
+      "street": [],
+      "unsupported": []
+    },
+    "notes": "optional E42 control: common kind, tight; should still be placed"
+  },
+  {
+    "id": "dev-53",
+    "request": "From Parcul Central to Piața Cipariu, maybe a tea shop and a second-hand shop if we find them",
+    "origin": "Parcul Central, Cluj-Napoca",
+    "destination": "Piața Cipariu, Cluj-Napoca",
+    "budgetMinutes": 25,
+    "departAt": "2026-11-27T14:00:00+02:00",
+    "expected": {
+      "items": [
+        {
+          "what": "tea shop",
+          "tags": [
+            "shop=tea"
+          ],
+          "required": false,
+          "order": null,
+          "count": 1,
+          "pace": "normal",
+          "wish": null
+        },
+        {
+          "what": "second-hand shop",
+          "tags": [
+            "shop=second_hand",
+            "shop=charity"
+          ],
+          "required": false,
+          "order": null,
+          "count": 1,
+          "pace": "normal",
+          "wish": null
+        }
+      ],
+      "street": [],
+      "unsupported": []
+    },
+    "notes": "optional E42: two optional, tight (pair with 54)"
+  },
+  {
+    "id": "dev-54",
+    "request": "From Parcul Central to Piața Cipariu, maybe a tea shop and a second-hand shop if we find them",
+    "origin": "Parcul Central, Cluj-Napoca",
+    "destination": "Piața Cipariu, Cluj-Napoca",
+    "budgetMinutes": 150,
+    "departAt": "2026-11-27T14:00:00+02:00",
+    "expected": {
+      "items": [
+        {
+          "what": "tea shop",
+          "tags": [
+            "shop=tea"
+          ],
+          "required": false,
+          "order": null,
+          "count": 1,
+          "pace": "normal",
+          "wish": null
+        },
+        {
+          "what": "second-hand shop",
+          "tags": [
+            "shop=second_hand",
+            "shop=charity"
+          ],
+          "required": false,
+          "order": null,
+          "count": 1,
+          "pace": "normal",
+          "wish": null
+        }
+      ],
+      "street": [],
+      "unsupported": []
+    },
+    "notes": "optional E42: same as 53, whole afternoon"
+  },
+  {
+    "id": "dev-55",
+    "request": "I need a supermarket and a post office, and if possible a hardware store too",
+    "origin": "Piața Flora, Cluj-Napoca",
+    "destination": "Piața Unirii, Cluj-Napoca",
+    "budgetMinutes": 70,
+    "departAt": "2026-11-23T10:00:00+02:00",
+    "expected": {
+      "items": [
+        {
+          "what": "supermarket",
+          "tags": [
+            "shop=supermarket"
+          ],
+          "required": true,
+          "order": null,
+          "count": 1,
+          "pace": "normal",
+          "wish": null
+        },
+        {
+          "what": "post office",
+          "tags": [
+            "amenity=post_office"
+          ],
+          "required": true,
+          "order": null,
+          "count": 1,
+          "pace": "normal",
+          "wish": null
+        },
+        {
+          "what": "hardware store",
+          "tags": [
+            "shop=hardware",
+            "shop=doityourself"
+          ],
+          "required": false,
+          "order": null,
+          "count": 1,
+          "pace": "normal",
+          "wish": null
+        }
+      ],
+      "street": [],
+      "unsupported": []
+    },
+    "notes": "optional E42: two required eat most of the time (pair with 56)"
+  },
+  {
+    "id": "dev-56",
+    "request": "I need a supermarket and a post office, and if possible a hardware store too",
+    "origin": "Piața Flora, Cluj-Napoca",
+    "destination": "Piața Unirii, Cluj-Napoca",
+    "budgetMinutes": 120,
+    "departAt": "2026-11-23T10:00:00+02:00",
+    "expected": {
+      "items": [
+        {
+          "what": "supermarket",
+          "tags": [
+            "shop=supermarket"
+          ],
+          "required": true,
+          "order": null,
+          "count": 1,
+          "pace": "normal",
+          "wish": null
+        },
+        {
+          "what": "post office",
+          "tags": [
+            "amenity=post_office"
+          ],
+          "required": true,
+          "order": null,
+          "count": 1,
+          "pace": "normal",
+          "wish": null
+        },
+        {
+          "what": "hardware store",
+          "tags": [
+            "shop=hardware",
+            "shop=doityourself"
+          ],
+          "required": false,
+          "order": null,
+          "count": 1,
+          "pace": "normal",
+          "wish": null
+        }
+      ],
+      "street": [],
+      "unsupported": []
+    },
+    "notes": "optional E42: same as 55, more spare"
+  },
+  {
+    "id": "dev-57",
+    "request": "Walk me to the Botanical Garden, maybe passing a florist",
+    "origin": "Piața Unirii, Cluj-Napoca",
+    "destination": "Grădina Botanică Alexandru Borza, Cluj-Napoca",
+    "budgetMinutes": null,
+    "departAt": "2026-11-28T10:30:00+02:00",
+    "expected": {
+      "items": [
+        {
+          "what": "florist",
+          "tags": [
+            "shop=florist"
+          ],
+          "required": false,
+          "order": null,
+          "count": 1,
+          "pace": "normal",
+          "wish": null
+        }
+      ],
+      "street": [],
+      "unsupported": []
+    },
+    "notes": "optional E42: no limit, allowance = 20% of the walk"
+  },
+  {
+    "id": "dev-58",
+    "request": "Get me to Sala Polivalentă; a butcher's would be handy if it's not out of the way",
+    "origin": "Piața Unirii, Cluj-Napoca",
+    "destination": "Sala Polivalentă, Cluj-Napoca",
+    "budgetMinutes": 40,
+    "departAt": "2026-11-24T16:30:00+02:00",
+    "expected": {
+      "items": [
+        {
+          "what": "butcher",
+          "tags": [
+            "shop=butcher"
+          ],
+          "required": false,
+          "order": null,
+          "count": 1,
+          "pace": "normal",
+          "wish": null
+        }
+      ],
+      "street": [],
+      "unsupported": []
+    },
+    "notes": "optional E42: 'not out of the way' wording, medium spare"
+  },
+  {
+    "id": "dev-59",
+    "request": "I want to visit a museum, and maybe a music shop afterwards if there's time left",
+    "origin": "Piața Avram Iancu, Cluj-Napoca",
+    "destination": "Piața Muzeului, Cluj-Napoca",
+    "budgetMinutes": 90,
+    "departAt": "2026-11-26T12:00:00+02:00",
+    "expected": {
+      "items": [
+        {
+          "what": "museum",
+          "tags": [
+            "tourism=museum"
+          ],
+          "required": true,
+          "order": 1,
+          "count": 1,
+          "pace": "normal",
+          "wish": null
+        },
+        {
+          "what": "music shop",
+          "tags": [
+            "shop=musical_instrument",
+            "shop=music"
+          ],
+          "required": false,
+          "order": 2,
+          "count": 1,
+          "pace": "normal",
+          "wish": null
+        }
+      ],
+      "street": [],
+      "unsupported": []
+    },
+    "notes": "optional E42: long required stay leaves little spare"
   }
 ]

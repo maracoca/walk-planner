@@ -74,7 +74,7 @@ function snap(city: CityData, p: { lat: number; lng: number }): Snapped | null {
   return { node, snapMeters: haversineMeters(p, { lat: city.graph.lat[node], lng: city.graph.lng[node] }) };
 }
 
-function skipMessage(reason: SkipReason | "unreachable" | "no_match", label: string, wish: string): string {
+function skipMessage(reason: SkipReason | "unreachable" | "no_match", label: string, wish: string, allowance: number | null): string {
   const l = label.toLowerCase();
   switch (reason) {
     case "no_match":
@@ -86,7 +86,7 @@ function skipMessage(reason: SkipReason | "unreachable" | "no_match", label: str
     case "over_budget":
       return `A ${l} does not fit in your time.`;
     case "optional_too_far":
-      return `Skipped the ${l}: every option adds more than ${PARAMS.optionalMaxDetourMinutes.value} minutes of walking.`;
+      return `Skipped the ${l}: every option adds more than ${Math.round(allowance ?? 0)} minutes of walking, more than an optional stop may take of the time left.`;
     case "closed":
       return `Every ${l} found is closed when you would get there.`;
   }
@@ -145,7 +145,7 @@ export async function preparePlan(city: CityData, req: PlanRequest, options: Pla
         point: snaps.length - 1,
         rating: adjustedRating(c.rating, c.ratingCount, f.ratingMean),
         bonusMinutes: c.wish === "yes" ? PARAMS.wishConfirmedBonusMinutes.value : 0,
-        isOpen: g ? (arrive, stay) => openFor(g, startMs, arrive, stay) : undefined,
+        isOpen: c.hours ? (arrive, stay) => openFor(c.hours!, startMs, arrive, stay) : undefined,
       });
     }
     if (f.candidates.length > 0 && list.length === 0) unreachableItems.add(i);
@@ -201,7 +201,7 @@ export async function preparePlan(city: CityData, req: PlanRequest, options: Pla
 }
 
 export async function planWalk(city: CityData, req: PlanRequest, options: PlanOptions = {}) {
-  const { budget, origin, dest, so, sd, found, snaps, pointPlace, unreachableItems, hard, prefModel, input, street, relaxed } = await preparePlan(city, req, options);
+  const { budget, startMs, origin, dest, so, sd, found, snaps, pointPlace, unreachableItems, hard, prefModel, input, street, relaxed } = await preparePlan(city, req, options);
   req = { ...req, street };
   const graph = city.graph;
   const result = plan(input);
@@ -228,9 +228,25 @@ export async function planWalk(city: CityData, req: PlanRequest, options: PlanOp
   const realWalk = legs.reduce((sum, l) => sum + minutesFor(l.meters), 0);
   if (budget != null) {
     let spare = budget - realWalk - result.stops.reduce((sum, s) => sum + s.stayMinutes, 0);
+    // Every stop must stay open for its whole stay at the real arrival times (as in finishPlan).
+    const allOpen = () => {
+      let clock = 0;
+      return result.stops.every((s, k) => {
+        clock += minutesFor(legs[k].meters);
+        const h = pointPlace[s.point]!.hours;
+        const ok = !h || openFor(h, startMs, clock, s.stayMinutes);
+        clock += s.stayMinutes;
+        return ok;
+      });
+    };
     for (const s of result.stops) {
-      const add = Math.max(0, Math.min(Math.floor(spare), req.items[s.itemIndex].stayMinutes - s.stayMinutes));
-      s.stayMinutes += add;
+      let add = Math.max(0, Math.min(Math.floor(spare), req.items[s.itemIndex].stayMinutes - s.stayMinutes));
+      while (add > 0) {
+        s.stayMinutes += add;
+        if (allOpen()) break;
+        s.stayMinutes -= add;
+        add--;
+      }
       spare -= add;
     }
   }
@@ -255,6 +271,13 @@ export async function planWalk(city: CityData, req: PlanRequest, options: PlanOp
       address: c.address,
       stayMinutes: s.stayMinutes,
       arriveMinute: Math.round(clock),
+      /**
+       * Open for the whole stay at the final arrival time (after legs were routed and stays lengthened);
+       * null when the opening hours are not known.
+       */
+      openWholeStay: c.hours ? openFor(c.hours, startMs, clock, s.stayMinutes) : null,
+      /** Where the opening hours come from; null = unknown. */
+      hoursSource: c.hoursSource,
     };
     clock += s.stayMinutes;
     return stop;
@@ -281,7 +304,7 @@ export async function planWalk(city: CityData, req: PlanRequest, options: PlanOp
       itemId: item.id,
       label: item.label,
       reason,
-      message: skipMessage(reason, item.label, item.details) + (m.missing < item.count ? ` (${item.count - m.missing} of ${item.count} found)` : ""),
+      message: skipMessage(reason, item.label, item.details, result.optionalAllowanceMinutes) + (m.missing < item.count ? ` (${item.count - m.missing} of ${item.count} found)` : ""),
       cityCount: found[m.itemIndex].cityCount,
     };
   });
@@ -324,6 +347,18 @@ export async function planWalk(city: CityData, req: PlanRequest, options: PlanOp
     coverage: cov,
     skipped,
     notices,
+    /** Required street properties that were turned into wishes because no walk keeps to them (see relaxUntilConnected). */
+    streetRelaxed: relaxed,
+    /** What the optional stops add to the walk, in the planner's walking minutes (E40); null without optional stops. */
+    optionalDetour:
+      result.optionalBaseWalk == null
+        ? null
+        : {
+            walkMinutes: result.walkMinutes,
+            withoutOptionalMinutes: result.optionalBaseWalk,
+            optionalStops: result.stops.filter((s) => !input.items[s.itemIndex].required).length,
+            allowedPerStopMinutes: result.optionalAllowanceMinutes ?? 0,
+          },
     /** Streets on this walk the app may ask about (unknown lighting), and how to ask. */
     questions: { rules: questionRules(), streets: streetQuestions(graph, paths) },
   };

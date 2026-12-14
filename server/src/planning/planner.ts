@@ -5,8 +5,10 @@
  * walking minutes between all points. Rules:
  *  - Required items come first: the best plan covers as many required stops
  *    as fit, then as many optional ones, then has the least walking minus the
- *    places' value (rating as a small bonus, a confirmed wish as a larger one).
- *  - An optional stop may add at most `optionalMaxDetourMinutes` of walking.
+ *    places' value (each star worth a share of the walking time, see withRatingWeight; a confirmed wish).
+ *  - An optional stop may add at most a share of the time left after the plan with only the required stops
+ *    (`optionalShareOfSpareTime`): to the stops next to it, and to the whole walk compared with that plan
+ *    (k optional stops: k times that).
  *  - Items with an order are visited in that order.
  *  - Total = walking + stays ≤ budget. Stays are counted at their minimum
  *    while choosing; afterwards they are lengthened back towards the preferred
@@ -57,6 +59,15 @@ export interface PlanInput {
    */
   costMinutes?: number[][];
   budgetMinutes: number | null;
+  /**
+   * Walking minutes of the best plan without the optional stops; a plan with k optional stops may walk at most
+   * k × optionalAllowanceMinutes more. Filled in by `withOptionalBase` (E40, E42).
+   */
+  optionalBaseWalk?: number;
+  /** Most walking minutes one optional stop may add: a share of the time left after the required stops (E42). */
+  optionalAllowanceMinutes?: number;
+  /** Walking minutes one star of rating is worth for this request. Filled in by `withRatingWeight` (E41). */
+  minutesPerStar?: number;
 }
 
 export interface PlannedStop {
@@ -79,6 +90,12 @@ export interface PlanResult {
   approximate: boolean;
   /** Some requested stops were left out of the search because the request had more than maxSlots. */
   truncated: boolean;
+  /** Walking minutes of the best plan without the optional stops (null when there are none). */
+  optionalBaseWalk: number | null;
+  /** Most walking minutes one optional stop could add in this plan (null when there are none). */
+  optionalAllowanceMinutes: number | null;
+  /** Walking minutes one star of rating was worth in this plan. */
+  minutesPerStar: number;
 }
 
 interface State {
@@ -107,7 +124,43 @@ function pathOf(s: State): State[] {
   return out.reverse();
 }
 
-export function plan(input: PlanInput): PlanResult {
+/**
+ * Adds the walking of the best plan without the optional stops, the yardstick for how much they may add.
+ * Measuring an optional stop only against its neighbours let a plan pick a farther place for another stop so that
+ * the optional one looked close (E39: a wine shop 27 minutes farther for "a cheese shop if it's not out of the way").
+ */
+export function withOptionalBase(input: PlanInput): PlanInput {
+  if (input.optionalBaseWalk != null || input.items.every((it) => it.required || it.count === 0)) return input;
+  const base = plan({ ...input, items: input.items.map((it) => (it.required ? it : { ...it, count: 0 })) });
+  // The time left after the plan with only the required stops (at their shortest stays); without a budget, its walk.
+  const baseTime = base.walkMinutes + base.stops.reduce((sum, s) => sum + input.items[s.itemIndex].stay.min, 0);
+  const spare = input.budgetMinutes != null ? Math.max(0, input.budgetMinutes - baseTime) : base.walkMinutes;
+  return { ...input, optionalBaseWalk: base.walkMinutes, optionalAllowanceMinutes: PARAMS.optionalShareOfSpareTime.value * spare };
+}
+
+/**
+ * How many walking minutes one star of rating is worth for this request: a share of the walking time
+ * (params.ratingStarShareOfWalk), so a better place is worth more on a longer walk and less when time is short (E41).
+ */
+export function withRatingWeight(input: PlanInput): PlanInput {
+  if (input.minutesPerStar != null) return input;
+  let reference: number;
+  if (input.budgetMinutes != null && PARAMS.ratingReferenceFromBudget.value === 1) {
+    const stays = input.items.reduce((sum, it) => sum + (it.required ? it.count * it.stay.min : 0), 0);
+    reference = Math.max(0, input.budgetMinutes - stays);
+  } else {
+    reference = plan({ ...input, minutesPerStar: 0 }).walkMinutes;
+  }
+  return { ...input, minutesPerStar: PARAMS.ratingStarShareOfWalk.value * reference };
+}
+
+/** The request with the planner's yardsticks filled in: the star value, then the walk without optional stops. */
+export function prepareInput(input: PlanInput): PlanInput {
+  return withOptionalBase(withRatingWeight(input));
+}
+
+export function plan(given: PlanInput): PlanResult {
+  const input = prepareInput(given);
   const { items, candidates, minutes, budgetMinutes } = input;
   const budget = budgetMinutes ?? Infinity;
 
@@ -121,7 +174,8 @@ export function plan(input: PlanInput): PlanResult {
   let capped = false;
 
   const start: State = { mask: 0, point: 0, time: 0, walk: 0, obj: 0, slot: -1, cand: -1, prev: null, ctx: -1 };
-  const detourCap = PARAMS.optionalMaxDetourMinutes.value;
+  const detourCap = input.optionalAllowanceMinutes ?? 0;
+  const perStar = input.minutesPerStar ?? 0;
   // Per step ("these stops done, standing here"): every way there that no other way beats on both time and obj.
   // Keeping only the fastest would lose a slower way that is better rated or uses preferred streets.
   const labels = new Map<string, State[]>([["0:0", [start]]]);
@@ -179,7 +233,7 @@ export function plan(input: PlanInput): PlanResult {
           if (time + minutes[cand.point][1] > budget) return;
           // The previous stop's detour is known now: if it was optional, it may add at most detourCap of walking.
           if (st.ctx >= 0 && minutes[st.ctx][st.point] + leg - minutes[st.ctx][cand.point] > detourCap + 1e-9) return;
-          const obj = st.obj + cost[st.point][cand.point] - placeValue(cand);
+          const obj = st.obj + cost[st.point][cand.point] - placeValue(cand, perStar);
           const ctx = slot.required ? -1 : st.point;
           add({ mask: mask | (1 << s), point: cand.point, time, walk: st.walk + leg, obj, slot: s, cand: ci, prev: st, ctx });
         });

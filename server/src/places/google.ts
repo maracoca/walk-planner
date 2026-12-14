@@ -161,7 +161,7 @@ const WEEK = 7 * 24 * 60;
  * Is the place open for the whole interval? `startUtcMs` is departure time;
  * arrive/stay are minutes after it. Unknown hours count as open.
  */
-export function openFor(place: GooglePlace, startUtcMs: number, arriveMinute: number, stayMinutes: number): boolean {
+export function openFor(place: Pick<GooglePlace, "periods" | "utcOffsetMinutes">, startUtcMs: number, arriveMinute: number, stayMinutes: number): boolean {
   if (!place.periods || place.periods.length === 0 || place.utcOffsetMinutes == null) return true;
   // A single period without a close time means open around the clock.
   if (place.periods.length === 1 && !place.periods[0].close) return true;

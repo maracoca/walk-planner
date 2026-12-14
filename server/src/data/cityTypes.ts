@@ -21,6 +21,8 @@ export interface CityConfig {
   bbox: BBox;
   /** Average Google rating of places in this city (for adjusted ratings); params.ratingPriorMean when missing. */
   ratingMean?: number;
+  /** IANA time zone ("Europe/Bucharest"), for OSM opening hours; without it they are not used. */
+  timeZone?: string;
   /** Where the planner benchmark draws starts and ends; the central part of bbox when missing. */
   benchArea?: BBox;
 }

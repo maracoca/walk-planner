@@ -88,6 +88,16 @@ export const PARAMS = {
     "assumed",
     "If the best OSM kind of place beats the second by at least this much similarity, it is taken without asking the LLM.",
   ),
+  googleFocusPlaces: p(
+    8,
+    "assumed",
+    "Google is searched only around this many OSM places of the stop's kind closest to the route (and that could fit), so its 20 results are the places near the route; the OSM places then get Google's rating and hours, and Google's own places near them are found too (E37). Same as candidatesPerItem.",
+  ),
+  googleFocusPadMeters: p(
+    300,
+    "assumed",
+    "Margin around those OSM places for the Google search, about 4 minutes of walking.",
+  ),
   mergeDistanceMeters: p(
     40,
     "assumed",
@@ -104,10 +114,10 @@ export const PARAMS = {
   stayStepMinutes: p(5, "assumed", "Stays are rounded to this step; also the shortest stay."),
 
   // Planner
-  optionalMaxDetourMinutes: p(
-    5,
+  optionalShareOfSpareTime: p(
+    0.2,
     "assumed",
-    "An optional ('if there's one along the way') stop may add at most this much walking.",
+    "An optional stop ('if there's one along the way', 'if there's time') may add at most this share of the time left after the plan with only the required stops (without a time budget: of that plan's walk). 30 minutes left: 6 minutes. About the size of detours measured elsewhere: drivers' refuelling detours of about 5.6 minutes on 27.6-minute trips (Kuby, Kelley & Schoenemann 2013, Transportation Research Part D 25), walking routes 12-25 % longer than the shortest (Quercia et al. 2014; Malleson et al. 2018; Ge et al. 2023). Those are shares of the trip, not of spare time, so the value is an assumption. Varied in the evaluation (E42).",
   ),
   ratingPriorMean: p(
     4.35,
@@ -129,10 +139,15 @@ export const PARAMS = {
     "assumed",
     "A place confirmed to fit the item's wish ('with a terrace') counts as this many walking minutes closer than one whose fit is unknown. Same size as the detour allowed for an optional stop: a confirmed wish is worth about one optional detour. Places that clearly do not fit are dropped.",
   ),
-  ratingTiebreakMinutesPerStar: p(
+  ratingStarShareOfWalk: p(
+    0.3,
+    "sourced",
+    "One more star of rating is worth this fraction of the walking time (see ratingReferenceFromBudget), so a better place counts for more on a longer walk. Davis, Dingel, Monras & Morales 2019 ('How Segregated Is Urban Consumption?', Journal of Political Economy 127(4)) model restaurant visits in New York (Yelp) with log travel time; the ratio of their rating and log-travel-time coefficients, 0.24-0.55 across groups and transit/car, is the share of the trip one star is worth. 0.3 is near the low end (driving/transit and restaurants, not walking). Varied in the evaluation (E41).",
+  ),
+  ratingReferenceFromBudget: p(
     1,
     "assumed",
-    "Between otherwise equal plans, one more star of rating is worth this many walking minutes.",
+    "Which walking time the star value is a share of. 1: the time the person gave minus the shortest stays of the required stops (more time given: ratings matter more; little time: a closer, worse place wins). 0: the walk of the plan chosen without ratings (the trip, as in the study). Without a time budget always the latter. Compared in E41.",
   ),
   maxStatesPerStep: p(
     50,

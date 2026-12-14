@@ -5,16 +5,17 @@
  *  - a route is valid when places are distinct, the requested order is kept,
  *    every place is open on arrival (when its hours are known), walking + minimum
  *    stays fit the budget, and every optional stop adds at most
- *    `optionalMaxDetourMinutes` of walking;
+ *    `optionalAllowanceMinutes` of walking (a share of the time left after the required stops), both to the
+ *    stops next to it and to the whole walk compared with the best plan without optional stops (`optionalBaseWalk`);
  *  - routes are compared by: more required stops, then more optional stops,
  *    then less walking minus each stop's value (placeValue: rating, confirmed wish).
  */
 import { PARAMS } from "../params.js";
 import type { PlanCandidate, PlanInput, PlanResult, PlannedStop, SkipReason } from "./planner.js";
 
-/** What a place is worth in walking minutes: its rating as a small bonus, plus its own bonus (a confirmed wish). */
-export function placeValue(c: PlanCandidate): number {
-  return (c.rating ?? 0) * PARAMS.ratingTiebreakMinutesPerStar.value + (c.bonusMinutes ?? 0);
+/** What a place is worth in walking minutes: its rating (minutesPerStar, see withRatingWeight), plus its own bonus (a confirmed wish). */
+export function placeValue(c: PlanCandidate, minutesPerStar: number): number {
+  return (c.rating ?? 0) * minutesPerStar + (c.bonusMinutes ?? 0);
 }
 
 export interface Slot {
@@ -105,12 +106,16 @@ export function checkRoute(input: PlanInput, slots: Slot[], route: RouteStop[]):
   route.forEach((s, k) => {
     if (slots[s.slot].required) return;
     const added = minutes[pts[k]][pts[k + 1]] + minutes[pts[k + 1]][pts[k + 2]] - minutes[pts[k]][pts[k + 2]];
-    if (added > PARAMS.optionalMaxDetourMinutes.value + 1e-9) detourBroken.push(slots[s.slot].item);
+    if (added > (input.optionalAllowanceMinutes ?? 0) + 1e-9) detourBroken.push(slots[s.slot].item);
   });
   if (detourBroken.length) return { ...invalid(walk), detourBroken };
+  const optional = route.filter((s) => !slots[s.slot].required);
+  if (optional.length && input.optionalBaseWalk != null && walk > input.optionalBaseWalk + optional.length * (input.optionalAllowanceMinutes ?? 0) + 1e-9) {
+    return { ...invalid(walk), detourBroken: [...new Set(optional.map((s) => slots[s.slot].item))] };
+  }
 
   const req = route.filter((s) => slots[s.slot].required).length;
-  const value = route.reduce((sum, s) => sum + placeValue(candidates[slots[s.slot].item][s.cand]), 0);
+  const value = route.reduce((sum, s) => sum + placeValue(candidates[slots[s.slot].item][s.cand], input.minutesPerStar ?? 0), 0);
   // Judged by the walk as it "feels" with street preferences when given, else by real walking minutes.
   const score = [-req, -(route.length - req), felt - value];
   return { valid: true, walk, time, score, detourBroken: [] };
@@ -143,14 +148,32 @@ export function finishPlan(
     stayMinutes: items[slots[s.slot].item].stay.min,
   }));
   let spare = budget - walk - stops.reduce((sum, x) => sum + x.stayMinutes, 0);
-  const growable = () => stops.filter((x) => x.stayMinutes < items[x.itemIndex].stay.preferred);
+  // A longer stay also moves every later arrival, so after each step every stop must still be open for its whole
+  // stay (the stops were chosen with the shortest stays; E36 found a church visited past its closing time).
+  const allOpen = () => {
+    let clock = 0, prev = 0;
+    for (const x of stops) {
+      clock += minutes[prev][x.point];
+      const c = candidates[x.itemIndex][x.candidateIndex];
+      if (c.isOpen && !c.isOpen(clock, x.stayMinutes)) return false;
+      clock += x.stayMinutes;
+      prev = x.point;
+    }
+    return true;
+  };
+  const full = new Set<PlannedStop>();
+  const growable = () => stops.filter((x) => !full.has(x) && x.stayMinutes < items[x.itemIndex].stay.preferred);
   while (spare > 1e-9 && growable().length) {
-    const g = growable();
-    const share = spare / g.length;
-    for (const x of g) {
-      const add = Math.min(share, items[x.itemIndex].stay.preferred - x.stayMinutes);
+    // One minute at a time, in turns, so the spare time is shared fairly.
+    for (const x of growable()) {
+      const add = Math.min(1, spare, items[x.itemIndex].stay.preferred - x.stayMinutes);
       x.stayMinutes += add;
-      spare -= add;
+      if (allOpen()) spare -= add;
+      else {
+        x.stayMinutes -= add;
+        full.add(x);
+      }
+      if (spare <= 1e-9) break;
     }
   }
   for (const x of stops) x.stayMinutes = Math.floor(x.stayMinutes + 1e-9);
@@ -178,5 +201,8 @@ export function finishPlan(
     missing,
     approximate: extra.approximate,
     truncated: extra.truncated,
+    optionalBaseWalk: input.optionalBaseWalk ?? null,
+    optionalAllowanceMinutes: input.optionalAllowanceMinutes ?? null,
+    minutesPerStar: input.minutesPerStar ?? 0,
   };
 }

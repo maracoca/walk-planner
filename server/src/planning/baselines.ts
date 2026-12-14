@@ -8,7 +8,7 @@
  *   cheapestInsertion repeatedly insert the stop that adds the least walking, at its best position
  *   localSearch       cheapest insertion, then improve by small changes until none helps
  */
-import type { PlanInput, PlanResult } from "./planner.js";
+import { prepareInput, type PlanInput, type PlanResult } from "./planner.js";
 import { buildSlots, checkRoute, finishPlan, lexLess, pointOf, type RouteStop, type Slot } from "./routeRules.js";
 
 interface Ctx {
@@ -17,7 +17,9 @@ interface Ctx {
   truncated: boolean;
 }
 
-function context(input: PlanInput): Ctx {
+function context(given: PlanInput): Ctx {
+  // The same star value and yardstick for optional stops as the exact planner.
+  const input = prepareInput(given);
   const { slots, truncated } = buildSlots(input);
   return { input, slots, truncated };
 }

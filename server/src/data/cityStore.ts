@@ -59,6 +59,23 @@ export interface GraphArrays {
 
 export type StoredPlace = Omit<OsmPlace, "name">;
 
+/**
+ * The city's settings that do not change the built data (time zone, average rating, benchmark area) are read from
+ * config/cities.json at load time; the map itself (bbox, extract) stays as built. Before, a setting added after a
+ * city was built never reached the server (Berlin's and Paris's ratingMean, E37).
+ */
+async function withCurrentSettings(built: CityConfig): Promise<CityConfig> {
+  let all: CityConfig[] = [];
+  try {
+    all = JSON.parse(await readFile(fileURLToPath(new URL("../../config/cities.json", import.meta.url)), "utf8"));
+  } catch {
+    return built;
+  }
+  const now = all.find((c) => c.id === built.id);
+  if (!now) return built;
+  return { ...built, timeZone: now.timeZone, ratingMean: now.ratingMean, benchArea: now.benchArea ?? built.benchArea };
+}
+
 export async function loadCity(id: string): Promise<CityData> {
   const dir = cityDir(id);
   let meta: CityMeta;
@@ -93,7 +110,7 @@ export async function loadCity(id: string): Promise<CityData> {
   });
   const stored: StoredPlace[] = JSON.parse(placesText);
   const places: OsmPlace[] = stored.map((p) => ({ ...p, name: p.tags.name ?? null }));
-  return makeCityData(meta.config, graph, places);
+  return makeCityData(await withCurrentSettings(meta.config), graph, places);
 }
 
 function elementSize(type: string): number {

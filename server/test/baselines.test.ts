@@ -8,7 +8,7 @@ import { syntheticProblems, toPlanInput } from "../src/eval/planner/problems.js"
 
 function scoreOf(input: PlanInput, res: PlanResult): number[] {
   const req = res.stops.filter((s) => input.items[s.itemIndex].required).length;
-  const value = res.stops.reduce((sum, s) => sum + placeValue(input.candidates[s.itemIndex][s.candidateIndex]), 0);
+  const value = res.stops.reduce((sum, s) => sum + placeValue(input.candidates[s.itemIndex][s.candidateIndex], res.minutesPerStar), 0);
   return [-req, -(res.stops.length - req), res.walkMinutes - value];
 }
 function compare(a: number[], b: number[]): number {

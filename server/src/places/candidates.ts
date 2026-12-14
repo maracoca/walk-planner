@@ -18,6 +18,7 @@ import { PARAMS, metersPerMinute } from "../params.js";
 import { haversineMeters } from "../routing/router.js";
 import type { Item } from "../types.js";
 import { openFor, searchPlaces, type GooglePlace } from "./google.js";
+import { parseOsmHours, utcOffsetMinutes, type OpeningHours } from "./osmHours.js";
 import { minimumStay } from "../planning/stays.js";
 import { checkWish, type WishFit } from "./wishCheck.js";
 import { adjustedRating, kindRatingMean } from "./rating.js";
@@ -34,6 +35,9 @@ export interface Candidate {
   source: "google" | "osm" | "both";
   google: GooglePlace | null;
   osmTags: Record<string, string> | null;
+  /** Weekly opening hours from Google, else from OSM's opening_hours tag; null = unknown. */
+  hours: OpeningHours | null;
+  hoursSource: "google" | "osm" | null;
   /** How the place fits the item's wish; null when the item has no wish. */
   wish: WishFit | null;
 }
@@ -78,7 +82,7 @@ export function reachLimitMeters(origin: Point, dest: Point, budgetMinutes: numb
  */
 export function canFit(
   p: Point,
-  google: GooglePlace | null,
+  hours: OpeningHours | null,
   origin: Point,
   dest: Point,
   budgetMinutes: number | null,
@@ -90,10 +94,10 @@ export function canFit(
   const latest =
     budgetMinutes != null ? budgetMinutes - minStayMinutes - haversineMeters(p, dest) / mpm : earliest + PARAMS.maxBudgetMinutes.value;
   if (earliest > latest + 1e-9) return "too_far";
-  if (!google) return "ok";
+  if (!hours?.periods) return "ok";
   // Minute steps; the last step lands exactly on the latest arrival.
   for (let a = earliest; ; a = Math.min(a + 1, latest)) {
-    if (openFor(google, startMs, a, minStayMinutes)) return "ok";
+    if (openFor(hours, startMs, a, minStayMinutes)) return "ok";
     if (a >= latest) return "closed";
   }
 }
@@ -106,6 +110,23 @@ function areaBox(origin: Point, dest: Point, limit: number): BBox {
   const dLng = pad / (111_320 * Math.cos((midLat * Math.PI) / 180));
   const mid = { lat: midLat, lng: (origin.lng + dest.lng) / 2 };
   return { south: mid.lat - dLat, north: mid.lat + dLat, west: mid.lng - dLng, east: mid.lng + dLng };
+}
+
+/**
+ * The box around these places plus params.googleFocusPadMeters, kept inside `area`; `area` itself when there are none.
+ */
+export function focusBox(places: Point[], area: BBox): BBox {
+  if (places.length === 0) return area;
+  const pad = PARAMS.googleFocusPadMeters.value;
+  const lats = places.map((p) => p.lat), lngs = places.map((p) => p.lng);
+  const dLat = pad / 111_320;
+  const dLng = pad / (111_320 * Math.cos((((Math.min(...lats) + Math.max(...lats)) / 2) * Math.PI) / 180));
+  return {
+    south: Math.max(area.south, Math.min(...lats) - dLat),
+    north: Math.min(area.north, Math.max(...lats) + dLat),
+    west: Math.max(area.west, Math.min(...lngs) - dLng),
+    east: Math.min(area.east, Math.max(...lngs) + dLng),
+  };
 }
 
 function normName(s: string | null): string {
@@ -200,6 +221,14 @@ export async function findCandidates(
   const limit = reachLimitMeters(origin, dest, budgetMinutes);
   const box = areaBox(origin, dest, limit);
   const reachable = (p: Point) => haversineMeters(origin, p) + haversineMeters(p, dest) <= limit;
+  // OSM's opening hours are local times; the city's offset at the start of the walk turns them into real times.
+  const tz = city.config.timeZone;
+  const cityOffset = tz ? utcOffsetMinutes(tz, startMs) : null;
+  const hoursOf = (g: GooglePlace | null, tags: Record<string, string> | undefined | null): Pick<Candidate, "hours" | "hoursSource"> => {
+    if (g?.periods?.length) return { hours: { periods: g.periods, utcOffsetMinutes: g.utcOffsetMinutes ?? cityOffset }, hoursSource: "google" };
+    const periods = cityOffset != null ? parseOsmHours(tags?.opening_hours) : null;
+    return periods ? { hours: { periods, utcOffsetMinutes: cityOffset }, hoursSource: "osm" } : { hours: null, hoursSource: null };
+  };
   const detour = (p: Point) => haversineMeters(origin, p) + haversineMeters(p, dest);
 
   return Promise.all(
@@ -218,9 +247,12 @@ export async function findCandidates(
       const cityCount = item.osm.length ? osmAll.size : null;
       const osm = [...osmAll.values()].filter(reachable);
 
-      // Google
+      // Google: around the OSM places closest to the route that could fit (the whole area when OSM has none).
+      const minStay = minimumStay(item.stayMinutes, item.stayFixed);
+      const usable = osm.filter((o) => canFit(o, hoursOf(null, o.tags).hours, origin, dest, budgetMinutes, minStay, startMs) === "ok");
+      const focus = focusBox([...usable].sort((a, b) => detour(a) - detour(b)).slice(0, PARAMS.googleFocusPlaces.value), box);
       const hasWish = item.details.trim().length > 0;
-      const googleLists = await Promise.all(item.googleTypes.map((t) => searchPlaces(t, googleText(item, t), box, hasWish)));
+      const googleLists = await Promise.all(item.googleTypes.map((t) => searchPlaces(t, googleText(item, t), focus, hasWish)));
       const google = new Map<string, GooglePlace>();
       // Places found through a type that names what was asked; the others may be a broader kind.
       const namedKind = new Set<string>();
@@ -247,20 +279,20 @@ export async function findCandidates(
         out.push({
           id: g.id, name: g.name, lat: g.lat, lng: g.lng, rating: g.rating, ratingCount: g.ratingCount, address: g.address,
           source: twin ? "both" : "google", google: g, osmTags: twin?.tags ?? null, wish: null,
+          ...hoursOf(g, twin?.tags),
         });
       }
       for (const o of osm) {
         if (mergedOsm.has(o.id)) continue;
         if (!osmSpecific.has(o.id)) unsureIds.add(o.id);
         const label = o.name ?? item.osm.find((k) => Object.entries(k.tags).every(([kk, v]) => v === "*" || o.tags[kk] === v))?.name ?? item.label;
-        out.push({ id: o.id, name: label, lat: o.lat, lng: o.lng, rating: null, ratingCount: null, address: null, source: "osm", google: null, osmTags: o.tags, wish: null });
+        out.push({ id: o.id, name: label, lat: o.lat, lng: o.lng, rating: null, ratingCount: null, address: null, source: "osm", google: null, osmTags: o.tags, wish: null, ...hoursOf(null, o.tags) });
       }
 
       // Drop places no plan could use, so they do not take shortlist or wish-check places.
-      const minStay = minimumStay(item.stayMinutes, item.stayFixed);
       const dropped = { tooFar: 0, closed: 0, otherKind: 0 };
       let fitting = out.filter((c) => {
-        const fit = canFit(c, c.google, origin, dest, budgetMinutes, minStay, startMs);
+        const fit = canFit(c, c.hours, origin, dest, budgetMinutes, minStay, startMs);
         if (fit === "too_far") dropped.tooFar++;
         if (fit === "closed") dropped.closed++;
         return fit === "ok";

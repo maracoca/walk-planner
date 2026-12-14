@@ -97,3 +97,15 @@ test("any shop is broader than supermarket, though both have one tag", () => {
   ] };
   assert.equal(broaderOsmKinds(twice).size, 0);
 });
+
+test("Google is searched around the OSM places near the route, inside the walk's area", async () => {
+  const { focusBox } = await import("../src/places/candidates.js");
+  const area = { south: 46.70, north: 46.80, west: 23.50, east: 23.70 };
+  assert.deepEqual(focusBox([], area), area, "no OSM places: the whole area");
+  const b = focusBox([{ lat: 46.77, lng: 23.59 }, { lat: 46.772, lng: 23.595 }], area);
+  assert.ok(b.south < 46.77 && b.south > 46.765 && b.north > 46.772 && b.north < 46.777);
+  assert.ok(b.west < 23.59 && b.east > 23.595);
+  const edge = focusBox([{ lat: 46.799, lng: 23.699 }], area);
+  assert.equal(edge.north, 46.80);
+  assert.equal(edge.east, 23.70);
+});

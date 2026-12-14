@@ -44,7 +44,29 @@ interface RawPreset {
   searchable?: boolean;
 }
 
-/** Presets a person could go to: searchable, and mapped as a point or an area. */
+/**
+ * Building types (building=church, building=hospital, building=warehouse, ...) say what a building was built as,
+ * not what is there now (OSM wiki, Key:building); the place itself has its own tag (amenity=place_of_worship,
+ * amenity=hospital). Nobody walks to a building type, and choosing one found the wrong places (E30, E31), so they are
+ * left out. "Historic Building" (historic=building) stays: it is a sight.
+ */
+export function isBuildingType(id: string): boolean {
+  return /^building(\/|_part$|$)/.test(id);
+}
+
+/**
+ * The kind's own OSM name, from its main tag: amenity=hospital -> "hospital", amenity=fast_food -> "fast food".
+ * Some preset names differ from it ("Hospital Grounds"), and then a plain "hospital" was closer to "Hotel" (E35).
+ * Only for a kind with a single tag; its sub-kinds keep their own names.
+ */
+export function tagWord(id: string, tags: Record<string, string>): string[] {
+  // Only the main kind (one tag): sub-kinds (amenity=doctors + a speciality) would all share its word.
+  if (Object.keys(tags).length !== 1) return [];
+  const value = tags[id.split("/")[0]];
+  return value && value !== "*" && value !== "yes" ? [value.replace(/_/g, " ")] : [];
+}
+
+/** Presets a person could go to: searchable, mapped as a point or an area, and not a building type. */
 export function osmEntries(): VocabEntry[] {
   const presets = require("@openstreetmap/id-tagging-schema/dist/presets.json") as Record<string, RawPreset>;
   const en = require("@openstreetmap/id-tagging-schema/dist/translations/en.json") as {
@@ -57,6 +79,7 @@ export function osmEntries(): VocabEntry[] {
   const out: VocabEntry[] = [];
   for (const [id, preset] of Object.entries(presets)) {
     if (preset.searchable === false) continue;
+    if (isBuildingType(id)) continue;
     if (!preset.geometry.some((g) => g === "point" || g === "area")) continue;
     const name = strings[id]?.name;
     if (!name) continue;
@@ -64,7 +87,7 @@ export function osmEntries(): VocabEntry[] {
     const others = [...aliases, ...list(strings[id]?.terms)];
     const line = others.length ? `${name} — ${others.join(", ")}` : null;
     const seen = new Set<string>();
-    const words = [name, ...aliases, ...(line ? [line] : [])].filter((w) => {
+    const words = [name, ...tagWord(id, preset.tags), ...aliases, ...(line ? [line] : [])].filter((w) => {
       const k = w.toLowerCase();
       return !seen.has(k) && seen.add(k);
     });
