@@ -4,6 +4,8 @@
  *   record  use a saved answer when there is one, otherwise call and save
  *   replay  only saved answers; a missing one is an error
  *   off     always call, never save
+ * API_CACHE_RECORD (comma-separated services, e.g. "llm-parse,llm-pick") lets those services call and save even in
+ * replay mode: re-reading sentences after a prompt change while Google stays on saved answers only.
  */
 import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
@@ -28,7 +30,8 @@ export async function cached<T>(service: string, key: unknown, call: () => Promi
   try {
     return JSON.parse(await readFile(file, "utf8")).value as T;
   } catch {
-    if (m === "replay") throw new Error(`No saved ${service} answer for this request (API_CACHE=replay)`);
+    const live = (process.env.API_CACHE_RECORD ?? "").split(",").map((x) => x.trim());
+    if (m === "replay" && !live.includes(service)) throw new Error(`No saved ${service} answer for this request (API_CACHE=replay)`);
   }
   const value = await call();
   await mkdir(dirname(file), { recursive: true });

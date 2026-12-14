@@ -101,7 +101,7 @@ Also vary:
 
 These words appear as examples in the app's instructions to the model, so a test using them would test the examples, not the method. Don't build sentences around them:
 
-_gothic cathedral, second-hand bookshop, halal butcher, with a garden, charge my phone, something sweet, an hour at the museum, no stairs at all, shady, flat, scenic_ (as street wishes), _grab, pop in, to go, spend time, explore, linger, relax_; also _a less tiring walk, a stroller, a wheelchair, a walker, a suitcase, bad knees, walking after dark, feeling safe at night, less noise, walking with children, keeping away from cars, see or pass on the way_. (Very common words such as "quick" or "maybe" are fine.)
+_gothic cathedral, second-hand bookshop, halal butcher, with a garden, charge my phone, something sweet, an hour at the museum, no stairs at all, shady, flat, scenic_ (as street wishes), _grab, pop in, to go, spend time, explore, linger, relax_; also _a less tiring walk, a stroller, a wheelchair, a walker, a suitcase, bad knees, walking after dark, feeling safe at night, less noise, walking with children, keeping away from cars, see or pass on the way_; since E46 also _medicine, bread, a newspaper, a drink, coffee to go, an errand at a counter, sit down at a cafe, look around a gallery, a service that takes time, a large garden or attraction_. (Very common words such as "quick" or "maybe" are fine.)
 
 Similar meanings in other words are fine and are exactly what should be tested ("I'm pushing a buggy", "somewhere to top up my phone battery").
 

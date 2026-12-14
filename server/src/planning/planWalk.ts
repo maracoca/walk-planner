@@ -17,7 +17,9 @@ import {
   pathTo,
   relaxUntilConnected,
   shortestTree,
+  strengths,
   walkLeg,
+  type CostModel,
   type Coverage,
   type LatLng,
   type Path,
@@ -113,6 +115,27 @@ export interface PlanOptions {
  */
 export const DEFAULT_STREET_MODE: NonNullable<PlanOptions["streetMode"]> = "joint";
 
+/**
+ * The preference strength for the joint mode. Starts at params.jointPreferenceStrength and weakens step by step
+ * (the same steps the separate mode tries) until the walk from start to end
+ *  - is at most params.preferenceMaxExtraPercent longer than the shortest walk (the separate mode's rule), and
+ *  - fits the time budget, because every plan walks at least that far.
+ * Strength 1 (plain length) is the last resort, so a walk that fits without preferences always fits here too.
+ */
+function jointModel(graph: CityData["graph"], prefs: StreetPreference[], hard: CostModel, so: Snapped, sd: Snapped, budget: number | null): CostModel {
+  const shortest = shortestTree(graph, hard, so.node, [sd.node]).meters[sd.node];
+  const limit = shortest * (1 + PARAMS.preferenceMaxExtraPercent.value / 100);
+  const start = PARAMS.jointPreferenceStrength.value;
+  for (const s of [start, ...strengths().filter((x) => x > start && x < 1)]) {
+    const model = costModel(graph, prefs, s);
+    const m = shortestTree(graph, model, so.node, [sd.node]).meters[sd.node];
+    if (!Number.isFinite(m)) continue;
+    const fitsBudget = budget == null || minutesFor(m + so.snapMeters + sd.snapMeters) <= budget;
+    if (m <= limit && fitsBudget) return model;
+  }
+  return hard;
+}
+
 export async function preparePlan(city: CityData, req: PlanRequest, options: PlanOptions = {}) {
   const budget = req.budgetMinutes != null && req.budgetMinutes > 0 ? Math.min(req.budgetMinutes, PARAMS.maxBudgetMinutes.value) : null;
   const startMs = req.departAt ? Date.parse(req.departAt) : Date.now();
@@ -157,7 +180,7 @@ export async function preparePlan(city: CityData, req: PlanRequest, options: Pla
   const soft = hasSoftPreference(req.street);
   const joint = soft && (options.streetMode ?? DEFAULT_STREET_MODE) === "joint";
   // Joint: one preference strength for the whole request; legs later follow the same routes.
-  const prefModel = joint ? costModel(graph, req.street, PARAMS.jointPreferenceStrength.value) : null;
+  const prefModel = joint ? jointModel(graph, req.street, hard, so, sd, budget) : null;
   const reserve = soft && !joint ? 1 + PARAMS.preferenceMaxExtraPercent.value / 100 : 1;
   const nodes = snaps.map((s) => s.node);
   const minutes: number[][] = [];

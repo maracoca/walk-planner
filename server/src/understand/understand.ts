@@ -112,10 +112,14 @@ one place could serve several of them.
 - count: the number of such places when the person says a number or a plural with a number word; otherwise null.
 - pace: "quick" if they signal a short stay ("quick", "grab", "pop in", "to go"), "long" if they signal a long one
   ("spend time", "explore", "linger", "relax"), otherwise "normal".
-- typical_visit: how long this person will stay there, from the kind of place and from what they say they will do
-  there: "brief" (a few minutes: a bench, a fountain, a toilet, a cash machine, or any place they only want to see
-  or pass on the way), "short" (about a quarter hour: a shop, coffee to go), "medium" (about half an hour: a cafe,
-  a church, a park), "long" (an hour or more: a museum, a meal at a restaurant).
+- typical_visit: how long this person will stay there. Judge by what they will do there, not by the kind of place
+  alone; when they do not say, take what people usually do there:
+  "brief" (a few minutes: buy one or two things they already know they want, such as medicine, bread, a newspaper
+  or a drink; use a cash machine or a toilet; rest on a bench; or only see or pass a place on the way),
+  "short" (about a quarter hour: look around a shop or buy several things, coffee to go, an errand at a counter),
+  "medium" (about half an hour: sit down at a cafe or to eat or drink something, look around a gallery, an
+  activity or a service that takes time, visit a church, spend time in a park),
+  "long" (an hour or more: explore a museum or a large garden or attraction, a meal at a restaurant).
 - stay_minutes: only if the person states a duration for this place ("an hour at the museum" -> 60); otherwise null.
 
 Street preferences: when the person describes the streets or paths, or how the walk itself should be (how tiring,

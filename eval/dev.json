@@ -17,6 +17,7 @@
           "order": null,
           "count": 1,
           "pace": "normal",
+          "visit": "brief",
           "wish": null
         }
       ],
@@ -44,6 +45,7 @@
           "order": null,
           "count": 1,
           "pace": "normal",
+          "visit": "short",
           "wish": null
         }
       ],
@@ -70,6 +72,7 @@
           "order": null,
           "count": 1,
           "pace": "normal",
+          "visit": "short",
           "wish": null
         }
       ],
@@ -96,6 +99,7 @@
           "order": null,
           "count": 1,
           "pace": "normal",
+          "visit": "short",
           "wish": null
         }
       ],
@@ -122,6 +126,7 @@
           "order": null,
           "count": 1,
           "pace": "normal",
+          "visit": "brief",
           "wish": null
         }
       ],
@@ -148,6 +153,7 @@
           "order": null,
           "count": 1,
           "pace": "normal",
+          "visit": "brief",
           "wish": null
         },
         {
@@ -159,6 +165,7 @@
           "order": null,
           "count": 1,
           "pace": "normal",
+          "visit": "short",
           "wish": null
         },
         {
@@ -171,6 +178,7 @@
           "order": null,
           "count": 1,
           "pace": "normal",
+          "visit": "short",
           "wish": null
         }
       ],
@@ -197,6 +205,7 @@
           "order": null,
           "count": 1,
           "pace": "normal",
+          "visit": "short",
           "wish": null
         },
         {
@@ -208,6 +217,7 @@
           "order": null,
           "count": 1,
           "pace": "normal",
+          "visit": "short",
           "wish": null
         }
       ],
@@ -235,6 +245,7 @@
           "order": null,
           "count": 1,
           "pace": "normal",
+          "visit": "brief",
           "wish": null
         },
         {
@@ -247,6 +258,7 @@
           "order": null,
           "count": 1,
           "pace": "normal",
+          "visit": "long",
           "wish": null
         }
       ],
@@ -274,6 +286,7 @@
           "order": null,
           "count": 1,
           "pace": "normal",
+          "visit": "brief",
           "wish": null
         },
         {
@@ -285,6 +298,7 @@
           "order": null,
           "count": 1,
           "pace": "normal",
+          "visit": "brief",
           "wish": null
         }
       ],
@@ -312,6 +326,7 @@
           "order": 1,
           "count": 1,
           "pace": "normal",
+          "visit": "medium",
           "wish": null
         },
         {
@@ -323,6 +338,7 @@
           "order": 2,
           "count": 1,
           "pace": "normal",
+          "visit": "long",
           "wish": null
         }
       ],
@@ -349,6 +365,7 @@
           "order": 1,
           "count": 1,
           "pace": "normal",
+          "visit": "medium",
           "wish": null
         },
         {
@@ -360,6 +377,7 @@
           "order": 2,
           "count": 1,
           "pace": "normal",
+          "visit": "short",
           "wish": null
         }
       ],
@@ -386,6 +404,7 @@
           "order": 1,
           "count": 1,
           "pace": "normal",
+          "visit": "medium",
           "wish": null
         },
         {
@@ -398,6 +417,7 @@
           "order": 2,
           "count": 1,
           "pace": "normal",
+          "visit": "short",
           "wish": null
         },
         {
@@ -410,6 +430,7 @@
           "order": 3,
           "count": 1,
           "pace": "normal",
+          "visit": "medium",
           "wish": null
         }
       ],
@@ -447,6 +468,7 @@
           "order": null,
           "count": 1,
           "pace": "normal",
+          "visit": "brief",
           "wish": null
         }
       ],
@@ -501,6 +523,7 @@
           "order": null,
           "count": 1,
           "pace": "normal",
+          "visit": "short",
           "wish": null
         },
         {
@@ -513,6 +536,7 @@
           "order": null,
           "count": 1,
           "pace": "normal",
+          "visit": "short",
           "wish": null
         }
       ],
@@ -539,6 +563,7 @@
           "order": null,
           "count": 2,
           "pace": "normal",
+          "visit": "short",
           "wish": null
         }
       ],
@@ -563,7 +588,8 @@
           ],
           "required": true,
           "order": null,
-          "pace": "normal"
+          "pace": "normal",
+          "visit": "brief"
         }
       ],
       "street": [],
@@ -590,6 +616,7 @@
           "order": null,
           "count": 1,
           "pace": "quick",
+          "visit": "short",
           "wish": null
         },
         {
@@ -602,6 +629,7 @@
           "order": null,
           "count": 1,
           "pace": "quick",
+          "visit": "brief",
           "wish": null
         }
       ],
@@ -629,6 +657,7 @@
           "order": 1,
           "count": 1,
           "pace": "long",
+          "visit": "long",
           "wish": null
         },
         {
@@ -640,6 +669,7 @@
           "order": 2,
           "count": 1,
           "pace": "quick",
+          "visit": "brief",
           "wish": null
         }
       ],
@@ -666,6 +696,7 @@
           "order": null,
           "count": 1,
           "pace": "long",
+          "visit": "medium",
           "wish": null
         }
       ],
@@ -692,6 +723,7 @@
           "order": null,
           "count": 1,
           "pace": "normal",
+          "visit": "long",
           "wish": "Italian cuisine, outdoor seating"
         }
       ],
@@ -718,6 +750,7 @@
           "order": 1,
           "count": 1,
           "pace": "normal",
+          "visit": "medium",
           "wish": "Orthodox"
         },
         {
@@ -729,6 +762,7 @@
           "order": 2,
           "count": 1,
           "pace": "normal",
+          "visit": "medium",
           "wish": "cosy"
         }
       ],
@@ -761,6 +795,7 @@
           "order": null,
           "count": 1,
           "pace": "normal",
+          "visit": "long",
           "wish": "wheelchair-accessible"
         }
       ],
@@ -787,7 +822,8 @@
           "required": true,
           "order": null,
           "count": 1,
-          "wish": null
+          "wish": null,
+          "visit": "brief"
         },
         {
           "what": "post box or post office",
@@ -798,7 +834,8 @@
           "required": true,
           "order": null,
           "count": 1,
-          "wish": null
+          "wish": null,
+          "visit": "brief"
         }
       ],
       "street": [],
@@ -823,7 +860,8 @@
           "required": true,
           "order": null,
           "count": 1,
-          "wish": null
+          "wish": null,
+          "visit": "brief"
         },
         {
           "what": "drinking water",
@@ -833,7 +871,8 @@
           "required": true,
           "order": null,
           "count": 1,
-          "wish": null
+          "wish": null,
+          "visit": "brief"
         }
       ],
       "street": [],
@@ -858,7 +897,8 @@
           "required": true,
           "order": null,
           "count": 1,
-          "wish": null
+          "wish": null,
+          "visit": "brief"
         },
         {
           "what": "phone charging point, cafe, or library",
@@ -922,7 +962,8 @@
           "required": true,
           "order": null,
           "count": 1,
-          "pace": "normal"
+          "pace": "normal",
+          "visit": "brief"
         }
       ],
       "street": [
@@ -990,6 +1031,7 @@
           "order": null,
           "count": 1,
           "pace": "normal",
+          "visit": "short",
           "wish": "surfboards"
         },
         {
@@ -1000,7 +1042,8 @@
           "required": false,
           "order": null,
           "count": 1,
-          "pace": "normal"
+          "pace": "normal",
+          "visit": "short"
         }
       ],
       "street": [
@@ -1031,6 +1074,7 @@
           "order": null,
           "count": 1,
           "pace": "normal",
+          "visit": "brief",
           "wish": null
         },
         {
@@ -1042,6 +1086,7 @@
           "order": null,
           "count": 1,
           "pace": "normal",
+          "visit": "brief",
           "wish": null
         }
       ],
@@ -1187,7 +1232,7 @@
           "order": null,
           "count": 1,
           "pace": "normal",
-          "visit": "short",
+          "visit": "brief",
           "wish": null
         }
       ],
@@ -1264,7 +1309,7 @@
           "order": null,
           "count": 1,
           "pace": "normal",
-          "visit": "short",
+          "visit": "brief",
           "wish": null
         }
       ],
@@ -1295,7 +1340,7 @@
           "order": null,
           "count": 1,
           "pace": "normal",
-          "visit": "short",
+          "visit": "brief",
           "wish": null
         }
       ],
@@ -1439,6 +1484,7 @@
           "order": null,
           "count": 1,
           "pace": "normal",
+          "visit": "brief",
           "wish": null
         }
       ],
@@ -1466,6 +1512,7 @@
           "order": null,
           "count": 1,
           "pace": "normal",
+          "visit": "brief",
           "wish": null
         }
       ],
@@ -1494,6 +1541,7 @@
           "order": null,
           "count": 1,
           "pace": "normal",
+          "visit": "brief",
           "wish": null
         }
       ],
@@ -1520,6 +1568,7 @@
           "order": null,
           "count": 1,
           "pace": "normal",
+          "visit": "short",
           "wish": null
         }
       ],
@@ -1546,6 +1595,7 @@
           "order": null,
           "count": 1,
           "pace": "normal",
+          "visit": "short",
           "wish": null
         }
       ],
@@ -1572,6 +1622,7 @@
           "order": null,
           "count": 1,
           "pace": "normal",
+          "visit": "short",
           "wish": null
         }
       ],
@@ -1598,6 +1649,7 @@
           "order": null,
           "count": 1,
           "pace": "normal",
+          "visit": "brief",
           "wish": null
         },
         {
@@ -1609,6 +1661,7 @@
           "order": null,
           "count": 1,
           "pace": "normal",
+          "visit": "short",
           "wish": null
         }
       ],
@@ -1635,6 +1688,7 @@
           "order": null,
           "count": 1,
           "pace": "normal",
+          "visit": "brief",
           "wish": null
         },
         {
@@ -1646,6 +1700,7 @@
           "order": null,
           "count": 1,
           "pace": "normal",
+          "visit": "short",
           "wish": null
         }
       ],
@@ -1672,6 +1727,7 @@
           "order": null,
           "count": 1,
           "pace": "normal",
+          "visit": "brief",
           "wish": null
         },
         {
@@ -1683,6 +1739,7 @@
           "order": null,
           "count": 1,
           "pace": "normal",
+          "visit": "short",
           "wish": null
         }
       ],
@@ -1709,6 +1766,7 @@
           "order": null,
           "count": 1,
           "pace": "normal",
+          "visit": "brief",
           "wish": null
         },
         {
@@ -1720,6 +1778,7 @@
           "order": null,
           "count": 1,
           "pace": "normal",
+          "visit": "short",
           "wish": null
         }
       ],
@@ -1746,6 +1805,7 @@
           "order": null,
           "count": 1,
           "pace": "quick",
+          "visit": "brief",
           "wish": null
         }
       ],
@@ -1772,6 +1832,7 @@
           "order": null,
           "count": 1,
           "pace": "normal",
+          "visit": "short",
           "wish": null
         },
         {
@@ -1784,6 +1845,7 @@
           "order": null,
           "count": 1,
           "pace": "normal",
+          "visit": "short",
           "wish": null
         }
       ],
@@ -1810,6 +1872,7 @@
           "order": null,
           "count": 1,
           "pace": "normal",
+          "visit": "short",
           "wish": null
         },
         {
@@ -1822,6 +1885,7 @@
           "order": null,
           "count": 1,
           "pace": "normal",
+          "visit": "short",
           "wish": null
         }
       ],
@@ -1848,6 +1912,7 @@
           "order": null,
           "count": 1,
           "pace": "normal",
+          "visit": "short",
           "wish": null
         },
         {
@@ -1859,6 +1924,7 @@
           "order": null,
           "count": 1,
           "pace": "normal",
+          "visit": "short",
           "wish": null
         },
         {
@@ -1871,6 +1937,7 @@
           "order": null,
           "count": 1,
           "pace": "normal",
+          "visit": "short",
           "wish": null
         }
       ],
@@ -1897,6 +1964,7 @@
           "order": null,
           "count": 1,
           "pace": "normal",
+          "visit": "short",
           "wish": null
         },
         {
@@ -1908,6 +1976,7 @@
           "order": null,
           "count": 1,
           "pace": "normal",
+          "visit": "short",
           "wish": null
         },
         {
@@ -1920,6 +1989,7 @@
           "order": null,
           "count": 1,
           "pace": "normal",
+          "visit": "short",
           "wish": null
         }
       ],
@@ -1946,6 +2016,7 @@
           "order": null,
           "count": 1,
           "pace": "normal",
+          "visit": "brief",
           "wish": null
         }
       ],
@@ -1972,6 +2043,7 @@
           "order": null,
           "count": 1,
           "pace": "normal",
+          "visit": "short",
           "wish": null
         }
       ],
@@ -1998,6 +2070,7 @@
           "order": 1,
           "count": 1,
           "pace": "normal",
+          "visit": "long",
           "wish": null
         },
         {
@@ -2010,6 +2083,7 @@
           "order": 2,
           "count": 1,
           "pace": "normal",
+          "visit": "short",
           "wish": null
         }
       ],
@@ -2017,5 +2091,683 @@
       "unsupported": []
     },
     "notes": "optional E42: long required stay leaves little spare"
+  },
+  {
+    "id": "dev-60",
+    "request": "I need cash on my way to the train station",
+    "origin": "Piața Unirii, Cluj-Napoca",
+    "destination": "Gara Cluj-Napoca, Piața Gării, Cluj-Napoca",
+    "budgetMinutes": 35,
+    "departAt": "2026-11-16T08:15:00+02:00",
+    "expected": {
+      "items": [
+        {
+          "what": "ATM or bank",
+          "tags": [
+            "amenity=atm",
+            "amenity=bank"
+          ],
+          "required": true,
+          "order": null,
+          "count": 1,
+          "pace": "normal",
+          "visit": "brief",
+          "wish": null
+        }
+      ],
+      "street": [],
+      "unsupported": []
+    },
+    "notes": "Need instead of place name (cash -> ATM/bank); plain walking time about 22 minutes"
+  },
+  {
+    "id": "dev-61",
+    "request": "First I have to mail a parcel, then pick up some fresh pastry for breakfast.",
+    "origin": "Strada Teodor Mihali 58, Cluj-Napoca",
+    "destination": "Iulius Mall, Strada Alexandru Vaida Voevod 53B, Cluj-Napoca",
+    "budgetMinutes": 45,
+    "departAt": "2026-11-17T09:30:00+02:00",
+    "expected": {
+      "items": [
+        {
+          "what": "post office",
+          "tags": [
+            "amenity=post_office",
+            "amenity=parcel_locker"
+          ],
+          "required": true,
+          "order": 1,
+          "count": 1,
+          "pace": "normal",
+          "visit": "short",
+          "wish": null
+        },
+        {
+          "what": "bakery or pastry shop",
+          "tags": [
+            "shop=bakery",
+            "shop=pastry"
+          ],
+          "required": true,
+          "order": 2,
+          "count": 1,
+          "pace": "normal",
+          "visit": "brief",
+          "wish": null
+        }
+      ],
+      "street": [],
+      "unsupported": []
+    },
+    "notes": "Ordered sequence of two errands in Gheorgheni; plain walking time about 15 minutes"
+  },
+  {
+    "id": "dev-62",
+    "request": "walkin home alone at midnight so please stick to bright main roads",
+    "origin": "Strada Piezișă, Cluj-Napoca",
+    "destination": "Strada Observatorului 82, Cluj-Napoca",
+    "budgetMinutes": 40,
+    "departAt": "2026-11-21T00:05:00+02:00",
+    "expected": {
+      "items": [],
+      "street": [
+        {
+          "property": "lit",
+          "mode": "require"
+        }
+      ],
+      "unsupported": [
+        "main roads"
+      ]
+    },
+    "notes": "Casual typos, no stops, late-night lighting requirement; plain walking time about 28 minutes"
+  },
+  {
+    "id": "dev-63",
+    "request": "Could you find two different florists along my walk? Maybe a specialty tea house too if it isn't out of the way.",
+    "origin": "Parcul Central Simion Bărnuțiu, Cluj-Napoca",
+    "destination": "Piața Avram Iancu, Cluj-Napoca",
+    "budgetMinutes": 90,
+    "departAt": "2026-11-18T14:20:00+02:00",
+    "expected": {
+      "items": [
+        {
+          "what": "florist",
+          "tags": [
+            "shop=florist"
+          ],
+          "required": true,
+          "order": null,
+          "count": 2,
+          "pace": "normal",
+          "visit": "short",
+          "wish": null
+        },
+        {
+          "what": "tea house",
+          "tags": [
+            "amenity=cafe",
+            "shop=tea"
+          ],
+          "required": false,
+          "order": null,
+          "count": 1,
+          "pace": "normal",
+          "visit": "medium",
+          "wish": "specialty tea"
+        }
+      ],
+      "street": [],
+      "unsupported": []
+    },
+    "notes": "Count of 2 for florists plus an optional stop; plain walking time about 20 minutes"
+  },
+  {
+    "id": "dev-64",
+    "request": "Looking for a cosy spot for ramen, and I need smooth paths without curbs or steps because I'm pushing a heavy handcart.",
+    "origin": "Piața Mihai Viteazul, Cluj-Napoca",
+    "destination": "Bulevardul 21 Decembrie 1989 104, Cluj-Napoca",
+    "budgetMinutes": 85,
+    "departAt": "2026-11-19T18:30:00+02:00",
+    "expected": {
+      "items": [
+        {
+          "what": "ramen restaurant",
+          "tags": [
+            "amenity=restaurant"
+          ],
+          "required": true,
+          "order": null,
+          "count": 1,
+          "pace": "normal",
+          "visit": "medium",
+          "wish": "cosy, ramen"
+        }
+      ],
+      "street": [
+        {
+          "property": "paved",
+          "mode": "require"
+        },
+        {
+          "property": "no_steps",
+          "mode": "require"
+        }
+      ],
+      "unsupported": []
+    },
+    "notes": "Cuisine + atmosphere wish with accessibility constraints inferred from handcart; plain walking time about 25 minutes"
+  },
+  {
+    "id": "dev-65",
+    "request": "Quick espresso before my lecture, literally just five minutes inside.",
+    "origin": "Caminul Studentesc Hasdeu, Strada Bogdan Petriceicu Hasdeu 45, Cluj-Napoca",
+    "destination": "Universitatea Babeș-Bolyai, Strada Mihail Kogălniceanu 1, Cluj-Napoca",
+    "budgetMinutes": 25,
+    "departAt": "2026-11-20T07:45:00+02:00",
+    "expected": {
+      "items": [
+        {
+          "what": "coffee shop",
+          "tags": [
+            "amenity=cafe",
+            "shop=coffee"
+          ],
+          "required": true,
+          "order": null,
+          "count": 1,
+          "pace": "quick",
+          "visit": "brief",
+          "wish": null
+        }
+      ],
+      "street": [],
+      "unsupported": []
+    },
+    "notes": "Tight time budget and explicit quick pace; plain walking time about 14 minutes"
+  },
+  {
+    "id": "dev-66",
+    "request": "I want to do a loop starting from the stadium, browse an antique shop for about an hour, and walk back along calm residential lanes away from traffic.",
+    "origin": "Cluj Arena, Aleea Stadionului 2, Cluj-Napoca",
+    "destination": "Cluj Arena, Aleea Stadionului 2, Cluj-Napoca",
+    "budgetMinutes": 130,
+    "departAt": "2026-11-22T11:00:00+02:00",
+    "expected": {
+      "items": [
+        {
+          "what": "antique shop",
+          "tags": [
+            "shop=antiques",
+            "shop=second_hand"
+          ],
+          "required": true,
+          "order": null,
+          "count": 1,
+          "pace": "long",
+          "visit": "long",
+          "wish": null
+        }
+      ],
+      "street": [
+        {
+          "property": "quiet",
+          "mode": "prefer"
+        }
+      ],
+      "unsupported": []
+    },
+    "notes": "Sunday loop route in Grigorescu/Centru with long visit duration and quiet street preference; plain walking time about 40 minutes"
+  },
+  {
+    "id": "dev-67",
+    "request": "take me past a kosher supermarket on my way to the botanical garden",
+    "origin": "Piața Cipariu, Cluj-Napoca",
+    "destination": "Grădina Botanică Alexandru Borza, Strada Republicii 42, Cluj-Napoca",
+    "budgetMinutes": null,
+    "departAt": "2026-11-23T15:10:00+02:00",
+    "expected": {
+      "items": [
+        {
+          "what": "kosher supermarket",
+          "tags": [
+            "shop=supermarket",
+            "shop=convenience"
+          ],
+          "required": true,
+          "order": null,
+          "count": 1,
+          "pace": "normal",
+          "visit": "short",
+          "wish": "kosher"
+        }
+      ],
+      "street": [],
+      "unsupported": []
+    },
+    "notes": "Hard/unlikely item in Cluj (kosher supermarket) with null budget; plain walking time about 22 minutes"
+  },
+  {
+    "id": "dev-68",
+    "request": "Walking my toddler to the park, so we definitely need proper pavements the whole way and somewhere to buy a bottle of water.",
+    "origin": "Strada Bucegi 11, Cluj-Napoca",
+    "destination": "Parcul Rozelor, Strada Plopilor, Cluj-Napoca",
+    "budgetMinutes": 45,
+    "departAt": "2026-11-24T10:15:00+02:00",
+    "expected": {
+      "items": [
+        {
+          "what": "convenience store or kiosk",
+          "tags": [
+            "shop=convenience",
+            "shop=kiosk",
+            "shop=supermarket"
+          ],
+          "required": true,
+          "order": null,
+          "count": 1,
+          "pace": "normal",
+          "visit": "brief",
+          "wish": null
+        }
+      ],
+      "street": [
+        {
+          "property": "sidewalk",
+          "mode": "require"
+        }
+      ],
+      "unsupported": []
+    },
+    "notes": "Mănăștur to Plopilor walk inferring sidewalk requirement from walking with a toddler; plain walking time about 24 minutes"
+  },
+  {
+    "id": "dev-69",
+    "request": "I have a terrible headache and need painkillers fast, then a quiet bench in a tiny park to rest for twenty minutes before heading up the hill.",
+    "origin": "Piața Ștefan cel Mare, Cluj-Napoca",
+    "destination": "Cetățuia, Strada General Dragalina, Cluj-Napoca",
+    "budgetMinutes": 65,
+    "departAt": "2026-11-25T16:40:00+02:00",
+    "expected": {
+      "items": [
+        {
+          "what": "pharmacy",
+          "tags": [
+            "amenity=pharmacy"
+          ],
+          "required": true,
+          "order": 1,
+          "count": 1,
+          "pace": "quick",
+          "visit": "brief",
+          "wish": null
+        },
+        {
+          "what": "small park or bench",
+          "tags": [
+            "leisure=park",
+            "amenity=bench"
+          ],
+          "required": true,
+          "order": 2,
+          "count": 1,
+          "pace": "normal",
+          "visit": "short",
+          "wish": "quiet"
+        }
+      ],
+      "street": [],
+      "unsupported": []
+    },
+    "notes": "Need-based pharmacy request followed by a short rest stop; plain walking time about 32 minutes"
+  },
+  {
+    "id": "dev-70",
+    "request": "Can we route through streets with lots of street art and murals? Just walking from Iris to the center, no stops needed.",
+    "origin": "Piața 1 Mai, Cluj-Napoca",
+    "destination": "Piața Muzeului, Cluj-Napoca",
+    "budgetMinutes": 55,
+    "departAt": "2026-11-26T13:00:00+02:00",
+    "expected": {
+      "items": [],
+      "street": [],
+      "unsupported": [
+        "streets with street art and murals"
+      ]
+    },
+    "notes": "Unsupported street attribute (street art/murals) and zero stops; plain walking time about 35 minutes"
+  },
+  {
+    "id": "dev-71",
+    "request": "First get my shoes repaired at a cobbler, after that drop off a shirt at the dry cleaner, and finally have a proper vegan dinner.",
+    "origin": "Calea Florești 75, Cluj-Napoca",
+    "destination": "Strada Horea 22, Cluj-Napoca",
+    "budgetMinutes": 140,
+    "departAt": "2026-11-27T17:15:00+02:00",
+    "expected": {
+      "items": [
+        {
+          "what": "cobbler",
+          "tags": [
+            "craft=shoemaker",
+            "shop=shoe_repair"
+          ],
+          "required": true,
+          "order": 1,
+          "count": 1,
+          "pace": "normal",
+          "visit": "short",
+          "wish": null
+        },
+        {
+          "what": "dry cleaner",
+          "tags": [
+            "shop=dry_cleaning",
+            "shop=laundry"
+          ],
+          "required": true,
+          "order": 2,
+          "count": 1,
+          "pace": "normal",
+          "visit": "brief",
+          "wish": null
+        },
+        {
+          "what": "vegan restaurant",
+          "tags": [
+            "amenity=restaurant"
+          ],
+          "required": true,
+          "order": 3,
+          "count": 1,
+          "pace": "normal",
+          "visit": "long",
+          "wish": "vegan"
+        }
+      ],
+      "street": [],
+      "unsupported": []
+    },
+    "notes": "Three-step ordered sequence across Mănăștur to Centru; plain walking time about 50 minutes"
+  },
+  {
+    "id": "dev-72",
+    "request": "just a straight walk from Buna Ziua to Gheorgheni, prefer paved sidewalks and low traffic if possible",
+    "origin": "Strada Bună Ziua 34, Cluj-Napoca",
+    "destination": "Parcul Detunata, Strada Detunata, Cluj-Napoca",
+    "budgetMinutes": 45,
+    "departAt": "2026-11-28T11:30:00+02:00",
+    "expected": {
+      "items": [],
+      "street": [
+        {
+          "property": "paved",
+          "mode": "prefer"
+        },
+        {
+          "property": "sidewalk",
+          "mode": "prefer"
+        },
+        {
+          "property": "quiet",
+          "mode": "prefer"
+        }
+      ],
+      "unsupported": []
+    },
+    "notes": "No stops, three supported street preferences between Bună Ziua and Gheorgheni; plain walking time about 30 minutes"
+  },
+  {
+    "id": "dev-73",
+    "request": "Is there a famous historic synagogue I can visit briefly before meeting a friend at a wine bar with outdoor tables?",
+    "origin": "Teatrul Național Lucian Blaga, Piața Ștefan cel Mare 2-4, Cluj-Napoca",
+    "destination": "Strada Universității 7, Cluj-Napoca",
+    "budgetMinutes": 90,
+    "departAt": "2026-11-29T18:00:00+02:00",
+    "expected": {
+      "items": [
+        {
+          "what": "synagogue",
+          "tags": [
+            "amenity=place_of_worship"
+          ],
+          "required": true,
+          "order": 1,
+          "count": 1,
+          "pace": "quick",
+          "visit": "short",
+          "wish": "famous, historic, Jewish"
+        },
+        {
+          "what": "wine bar",
+          "tags": [
+            "amenity=bar",
+            "amenity=pub"
+          ],
+          "required": true,
+          "order": 2,
+          "count": 1,
+          "pace": "normal",
+          "visit": "long",
+          "wish": "outdoor tables"
+        }
+      ],
+      "street": [],
+      "unsupported": []
+    },
+    "notes": "Religious landmark with fame/historic wish + ordered second stop with outdoor seating; plain walking time about 15 minutes"
+  },
+  {
+    "id": "dev-74",
+    "request": "I forgot my umbrella and it's pouring—need a shop selling umbrellas right away, plus an ATM if there's one nearby.",
+    "origin": "Piața Mărăști, Cluj-Napoca",
+    "destination": "Biblioteca Județeană Octavian Goga, Calea Dorobanților 104, Cluj-Napoca",
+    "budgetMinutes": 30,
+    "departAt": "2026-11-16T14:05:00+02:00",
+    "expected": {
+      "items": [
+        {
+          "what": "shop selling umbrellas",
+          "tags": [
+            "shop=variety_store",
+            "shop=department_store",
+            "shop=clothes",
+            "shop=supermarket"
+          ],
+          "required": true,
+          "order": null,
+          "count": 1,
+          "pace": "quick",
+          "visit": "brief",
+          "wish": "umbrellas"
+        },
+        {
+          "what": "ATM",
+          "tags": [
+            "amenity=atm"
+          ],
+          "required": false,
+          "order": null,
+          "count": 1,
+          "pace": "normal",
+          "visit": "brief",
+          "wish": null
+        }
+      ],
+      "street": [],
+      "unsupported": []
+    },
+    "notes": "Urgent item purchase + optional ATM on a tight Mărăști walk; plain walking time about 12 minutes"
+  },
+  {
+    "id": "dev-75",
+    "request": "Take me on a loop around Gruia where I can stop at three different viewpoints over the city.",
+    "origin": "Strada Romulus Vuia 65, Cluj-Napoca",
+    "destination": "Strada Romulus Vuia 65, Cluj-Napoca",
+    "budgetMinutes": null,
+    "departAt": "2026-11-22T15:30:00+02:00",
+    "expected": {
+      "items": [
+        {
+          "what": "viewpoint",
+          "tags": [
+            "tourism=viewpoint"
+          ],
+          "required": true,
+          "order": null,
+          "count": 3,
+          "pace": "normal",
+          "visit": "brief",
+          "wish": null
+        }
+      ],
+      "street": [],
+      "unsupported": []
+    },
+    "notes": "Count of 3 viewpoints on a Gruia loop with unlimited time; plain walking time about 45 minutes"
+  },
+  {
+    "id": "dev-76",
+    "request": "My ankle is sprained so zero stairs please, I just need to get from the hospital to a taxi stand or ride pickup spot.",
+    "origin": "Spitalul Clinic Județean de Urgență, Strada Clinicilor 3-5, Cluj-Napoca",
+    "destination": "Piața Lucian Blaga, Cluj-Napoca",
+    "budgetMinutes": 25,
+    "departAt": "2026-11-19T12:10:00+02:00",
+    "expected": {
+      "items": [
+        {
+          "what": "taxi stand",
+          "tags": [
+            "amenity=taxi"
+          ],
+          "required": true,
+          "order": null,
+          "count": 1,
+          "pace": "normal",
+          "visit": "brief",
+          "wish": null
+        }
+      ],
+      "street": [
+        {
+          "property": "no_steps",
+          "mode": "require"
+        }
+      ],
+      "unsupported": []
+    },
+    "notes": "Injury context requiring no_steps and destination-adjacent taxi stand; plain walking time about 10 minutes"
+  },
+  {
+    "id": "dev-77",
+    "request": "Looking for a hardware store to buy a specific screwdriver, and maybe a kebab place afterwards if I have time.",
+    "origin": "Calea Turzii 140, Cluj-Napoca",
+    "destination": "Piața Cipariu, Cluj-Napoca",
+    "budgetMinutes": 55,
+    "departAt": "2026-11-24T17:50:00+02:00",
+    "expected": {
+      "items": [
+        {
+          "what": "hardware store",
+          "tags": [
+            "shop=hardware",
+            "shop=doityourself"
+          ],
+          "required": true,
+          "order": 1,
+          "count": 1,
+          "pace": "normal",
+          "visit": "short",
+          "wish": null
+        },
+        {
+          "what": "kebab place",
+          "tags": [
+            "amenity=fast_food",
+            "amenity=restaurant"
+          ],
+          "required": false,
+          "order": 2,
+          "count": 1,
+          "pace": "normal",
+          "visit": "short",
+          "wish": "kebab"
+        }
+      ],
+      "street": [],
+      "unsupported": []
+    },
+    "notes": "Zorilor descent with required hardware store followed by optional kebab; plain walking time about 25 minutes"
+  },
+  {
+    "id": "dev-78",
+    "request": "Please avoid cobblestone streets because my dress shoes are slippery, and take me to a barber for a quick trim.",
+    "origin": "Bulevardul Eroilor 15, Cluj-Napoca",
+    "destination": "Strada Napoca 10, Cluj-Napoca",
+    "budgetMinutes": 45,
+    "departAt": "2026-11-20T16:00:00+02:00",
+    "expected": {
+      "items": [
+        {
+          "what": "barber",
+          "tags": [
+            "shop=hairdresser"
+          ],
+          "required": true,
+          "order": null,
+          "count": 1,
+          "pace": "quick",
+          "visit": "short",
+          "wish": null
+        }
+      ],
+      "street": [
+        {
+          "property": "paved",
+          "mode": "require"
+        }
+      ],
+      "unsupported": [
+        "avoid cobblestone surfaces"
+      ]
+    },
+    "notes": "Smooth paved requirement plus specific surface avoidance (cobblestones) that goes beyond basic paved; plain walking time about 8 minutes"
+  },
+  {
+    "id": "dev-79",
+    "request": "Walking back from a concert at 2am—must be well-lit streets with proper sidewalks, and I need a 24-hour convenience store for a snack.",
+    "origin": "BTarena, Strada Uzinei Electrice, Cluj-Napoca",
+    "destination": "Strada Memorandumului 12, Cluj-Napoca",
+    "budgetMinutes": 50,
+    "departAt": "2026-11-29T02:00:00+02:00",
+    "expected": {
+      "items": [
+        {
+          "what": "convenience store",
+          "tags": [
+            "shop=convenience",
+            "shop=kiosk"
+          ],
+          "required": true,
+          "order": null,
+          "count": 1,
+          "pace": "normal",
+          "visit": "brief",
+          "wish": "open 24 hours"
+        }
+      ],
+      "street": [
+        {
+          "property": "lit",
+          "mode": "require"
+        },
+        {
+          "property": "sidewalk",
+          "mode": "require"
+        }
+      ],
+      "unsupported": []
+    },
+    "notes": "Late-night post-concert walk requiring lit + sidewalk and a 24-hour shop; plain walking time about 28 minutes"
   }
 ]

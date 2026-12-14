@@ -2,7 +2,8 @@
  * The same sentences in other places and at other times, checked against the rules every plan must keep
  * (planRules.ts; docs/experiments.md, E36). No expected answers are needed.
  *
- *   npm run eval:variants -- [--set dev] [--limit N] [--only id1,id2] [--concurrency 1-3]
+ *   npm run eval:variants -- [--set dev] [--limit N] [--only id1,id2] [--concurrency 1-3] [--record]
+ *   Saved API answers only by default; --record allows new (paid) searches.
  *
  * Each case runs once per variant below: a start, an end and a departure time of its own. The time budget is the
  * case's own plus the variant's direct walk (the case's budget was written for its own, usually shorter, route).
@@ -32,7 +33,8 @@ const limit = arg("--limit") ? Number(arg("--limit")) : Infinity;
 const only = arg("--only")?.split(",").map((s) => s.trim());
 const concurrency = Math.max(1, Math.min(3, Number(arg("--concurrency") ?? 2)));
 
-process.env.API_CACHE = "record";
+// Saved answers only, unless --record is given: new Google searches cost money and must be asked for.
+process.env.API_CACHE = process.argv.includes("--record") ? "record" : "replay";
 const { loadCity } = await import("../data/cityStore.js");
 const { understand } = await import("../understand/understand.js");
 const { planWalk } = await import("../planning/planWalk.js");

@@ -33,7 +33,15 @@ const RANGES: Record<string, number[]> = {
   optionalShareOfSpareTime: [0, 0.1, 0.2, 0.3, 0.5, 1],
   wishConfirmedBonusMinutes: [0, 2.5, 5, 10, 15],
   candidatesByRating: [0, 2, 4, 6, 8],
+  stayBriefMinutes: [2, 5, 10],
+  stayShortMinutes: [5, 10, 15, 20],
+  stayMediumMinutes: [20, 30, 45],
+  stayLongMinutes: [45, 60, 90],
+  paceQuickFactor: [0.3, 0.5, 0.7],
+  paceLongFactor: [1.25, 1.5, 2],
 };
+/** Numbers used when the sentence is read (stays), not when planning: for these the sentence is read again per value. */
+const READ_TIME = new Set(["stayBriefMinutes", "stayShortMinutes", "stayMediumMinutes", "stayLongMinutes", "paceQuickFactor", "paceLongFactor", "stayStepMinutes"]);
 
 function arg(name: string): string | null {
   const i = process.argv.indexOf(name);
@@ -101,7 +109,8 @@ for (const [k, r] of chosenRuns.entries()) {
     for (const v of values) {
       p.value = v;
       try {
-        byValue[v] = await planOnce(r, u);
+        const uv = READ_TIME.has(param) ? await understand(r.request.trim(), r.labels) : u;
+        byValue[v] = await planOnce(r, uv);
       } finally {
         p.value = today;
       }
