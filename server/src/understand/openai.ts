@@ -24,10 +24,14 @@ export function llmParams(): { temperature?: number; reasoning?: { effort: strin
   return effort === "none" ? { temperature: 0, reasoning: { effort } } : { reasoning: { effort } };
 }
 
-/** Added to saved-answer keys only when an effort is set, so answers saved for older models still replay. */
+/**
+ * Added to saved-answer keys only when set, so answers saved before still replay. LLM_SAMPLE (any label, e.g. "2")
+ * asks again instead of reusing a saved answer: a repeated run, to see how much answers vary between runs.
+ */
 export const llmCacheExtra = (): Record<string, string> => {
   const effort = llmReasoningEffort();
-  return effort ? { effort } : {};
+  const sample = process.env.LLM_SAMPLE?.trim();
+  return { ...(effort ? { effort } : {}), ...(sample ? { sample } : {}) };
 };
 export const embeddingModel = (): string => process.env.EMBEDDING_MODEL?.trim() || "text-embedding-3-small";
 
