@@ -39,6 +39,8 @@ const RANGES: Record<string, number[]> = {
   stayLongMinutes: [45, 60, 90],
   paceQuickFactor: [0.3, 0.5, 0.7],
   paceLongFactor: [1.25, 1.5, 2],
+  jointPreferenceStrength: [0.5, 0.6, 0.8, 0.9, 1],
+  preferenceMaxExtraPercent: [0, 5, 20, 30, 50, 1000],
 };
 /** Numbers used when the sentence is read (stays), not when planning: for these the sentence is read again per value. */
 const READ_TIME = new Set(["stayBriefMinutes", "stayShortMinutes", "stayMediumMinutes", "stayLongMinutes", "paceQuickFactor", "paceLongFactor", "stayStepMinutes"]);
@@ -75,6 +77,9 @@ interface Outcome {
   /** Stops in walking order; `key` tells places apart (name + position), only `name` is saved. */
   stops: Array<{ key: string; name: string | null; rating: number | null; ratingCount: number | null }>;
   walkMinutes: number;
+  shortestWalkMinutes: number;
+  /** Street preferences: share of the walk on good and on bad streets, averaged over the requested properties. */
+  street: { good: number; bad: number } | null;
   broken: string[];
   error: string | null;
 }
@@ -86,11 +91,15 @@ async function planOnce(r: Run, u: Awaited<ReturnType<typeof understand>>): Prom
     return {
       stops: plan.stops.map((s) => ({ key: `${s.name}|${s.lat.toFixed(5)},${s.lng.toFixed(5)}`, name: s.name, rating: s.rating, ratingCount: s.ratingCount })),
       walkMinutes: plan.totals.walkMinutes,
+      shortestWalkMinutes: plan.totals.shortestWalkMinutes,
+      street: plan.coverage.length
+        ? { good: plan.coverage.reduce((a, c) => a + c.goodPercent, 0) / plan.coverage.length, bad: plan.coverage.reduce((a, c) => a + c.badPercent, 0) / plan.coverage.length }
+        : null,
       broken: checkPlan(u.items, u.street, plan).map((v) => v.rule),
       error: null,
     };
   } catch (e) {
-    return { stops: [], walkMinutes: NaN, broken: [], error: e instanceof Error ? e.message : String(e) };
+    return { stops: [], walkMinutes: NaN, shortestWalkMinutes: NaN, street: null, broken: [], error: e instanceof Error ? e.message : String(e) };
   }
 }
 
@@ -103,7 +112,7 @@ for (const [k, r] of chosenRuns.entries()) {
     u = await understand(r.request.trim(), r.labels);
   } catch (e) {
     const err = e instanceof Error ? e.message : String(e);
-    for (const v of values) byValue[v] = { stops: [], walkMinutes: NaN, broken: [], error: err };
+    for (const v of values) byValue[v] = { stops: [], walkMinutes: NaN, shortestWalkMinutes: NaN, street: null, broken: [], error: err };
   }
   if (u) {
     for (const v of values) {
@@ -142,6 +151,13 @@ const summary = values.map((v) => {
     ratedStops: rated.length,
     meanRating: mean(rated.map((s) => s.rating!)),
     meanReviews: mean(rated.map((s) => s.ratingCount ?? 0)),
+    // Plans with street preferences: mean share of good / bad streets, and walk over the shortest walk (no stops only).
+    streetPlans: ok.filter((r) => r.byValue[v].street).length,
+    streetGood: mean(ok.filter((r) => r.byValue[v].street).map((r) => r.byValue[v].street!.good)),
+    streetBad: mean(ok.filter((r) => r.byValue[v].street).map((r) => r.byValue[v].street!.bad)),
+    directExtraPercent: mean(
+      ok.filter((r) => r.byValue[v].street && r.byValue[v].stops.length === 0).map((r) => 100 * (r.byValue[v].walkMinutes / r.byValue[v].shortestWalkMinutes - 1)),
+    ),
     plansBreakingRules: ok.filter((r) => r.byValue[v].broken.length > 0).length,
   };
 });
@@ -153,6 +169,10 @@ for (const s of summary) {
   console.log(
     `  ${String(s.value === 1e12 ? "∞" : s.value).padEnd(6)}${s.value === today ? "*" : " "} ${String(s.changed).padStart(11)}  ${String(s.fewerStops).padStart(5)}  ${String(s.moreStops).padStart(4)}  ${String(s.walkMinutes).padStart(8)}  ${f(s.walkChangeInChanged).padStart(16)}  ${`${s.ratedStops}/${s.stops}`.padStart(11)}  ${f(s.meanRating, 2).padStart(6)}  ${f(s.meanReviews, 0).padStart(12)}  ${String(s.plansBreakingRules).padStart(12)}  ${String(s.errors).padStart(6)}`,
   );
+}
+if (summary.some((s) => s.streetPlans > 0)) {
+  console.log("\n  value    street plans  good %  bad %  extra walk % (no stops)");
+  for (const s of summary) console.log(`  ${String(s.value).padEnd(6)}${s.value === today ? "*" : " "} ${String(s.streetPlans).padStart(12)}  ${f(s.streetGood).padStart(6)}  ${f(s.streetBad).padStart(5)}  ${f(s.directExtraPercent).padStart(9)}`);
 }
 const firstError = results.find((r) => Object.values(r.byValue).some((o) => o.error));
 if (firstError) console.log(`  first error (${firstError.id}): ${Object.values(firstError.byValue).find((o) => o.error)!.error}`);

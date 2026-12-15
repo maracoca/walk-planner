@@ -19,6 +19,13 @@ test("sidewalks are only a question on roads", () => {
   assert.equal(answers({ highway: "pedestrian" }).sidewalk, null);
 });
 
+test("a sidewalk drawn as its own way counts as a sidewalk", () => {
+  assert.equal(answers({ highway: "residential", sidewalk: "separate" }).sidewalk, 1);
+  assert.equal(answers({ highway: "primary", "sidewalk:both": "separate" }).sidewalk, 1);
+  assert.equal(answers({ highway: "secondary", "sidewalk:left": "separate", "sidewalk:right": "no" }).sidewalk, 1);
+  assert.equal(answers({ highway: "residential", sidewalk: "none" }).sidewalk, 0);
+});
+
 test("speed limits", () => {
   assert.equal(maxspeedKmh("50"), 50);
   assert.equal(maxspeedKmh("30 mph"), 48);

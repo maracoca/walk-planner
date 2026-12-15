@@ -25,12 +25,25 @@ function answerFrom(propId: string, tags: Tags): Answer {
   return j === "good" ? 1 : j === "bad" ? 0 : null;
 }
 
+const SIDEWALK_KEYS = ["sidewalk", "sidewalk:both", "sidewalk:left", "sidewalk:right"];
+
+/**
+ * Does this road have a sidewalk? "separate" means yes: the sidewalk is drawn as its own way. (The router judges
+ * the road line itself, where "separate" means you would walk in the road, so its rule says bad; the question
+ * learned here is whether the street has a sidewalk at all.)
+ */
+function sidewalkAnswer(tags: Tags): Answer {
+  if (!sidewalkApplies(tags)) return null;
+  if (SIDEWALK_KEYS.some((k) => tags[k] === "separate")) return 1;
+  // Only the sidewalk tags count here: the router's other sidewalk rules (car-free ways) are not something to learn.
+  return answerFrom("sidewalk", tags);
+}
+
 export function answers(tags: Tags): { lit: Answer; paved: Answer; sidewalk: Answer } {
   return {
     lit: answerFrom("lit", tags),
     paved: answerFrom("paved", tags),
-    // Only the sidewalk tags count here: the router's other sidewalk rules (car-free ways) are not something to learn.
-    sidewalk: sidewalkApplies(tags) ? answerFrom("sidewalk", tags) : null,
+    sidewalk: sidewalkAnswer(tags),
   };
 }
 
