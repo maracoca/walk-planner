@@ -11,6 +11,14 @@
  *   - raw_*: the mapped values behind the answers, for checking only.
  *     Never use y_* or raw_* as features.
  *   - everything else: features (the way's other tags, its shape and place, what is near it).
+ *   - lamp_list_covers: 1 when the way's middle is inside the area the city's lamp list covers (the OSM boundary
+ *     relation lampInventory.areaRelation), 0 outside; empty in cities without a list. Outside it the
+ *     city_lamp columns say nothing.
+ *   - city_lamp_m, city_lamp_parkhours_m: only for cities with their own lamp list (cities.json lampInventory,
+ *     src/data/lampInventory.ts): metres from the way to the nearest listed lamp lit every night / lit only during
+ *     park hours, empty when none is within LAMP_LIST_SEARCH_M (and in every row of other cities). Tunnel ways only
+ *     look at tunnel lamps, other ways only at the rest. A second source of lit answers, for checking OSM's and
+ *     for training; never a feature, since Cluj has no list.
  * Neighbour answers ("share of nearby lit streets") are not written: they must be computed
  * in the notebook from the training streets only, or the test streets' answers leak in.
  */
@@ -21,6 +29,8 @@ import { createOSMStream } from "osm-pbf-parser-node";
 import { loadCityConfig } from "./buildCity.js";
 import { haversineMeters, METERS_PER_DEGREE } from "./geo.js";
 import { isWalkable } from "./walkable.js";
+import { insideArea, loadArea, type Area } from "./areaBoundary.js";
+import { loadLamps, type LampKind } from "./lampInventory.js";
 import { answers, csvField, maxspeedKmh, otherTagCount, poiKind, sidewalkApplies, type PoiKind } from "./streetFeatures.js";
 
 const SERVER_DIR = fileURLToPath(new URL("../../", import.meta.url));
@@ -32,6 +42,12 @@ const LAMP_RADIUS_M = 20;
 /** Shops, food places and stops this close to the way's middle count as near it. */
 const NEARBY_RADIUS_M = 100;
 const CELL_M = 100;
+/**
+ * How far to look for a lamp from the city's list. Only a search limit, not the "lit" rule: the notebook picks the
+ * rule from how far lamps are from streets OSM marks lit and unlit. 100 m is more than half the width of the widest
+ * Paris avenues (Champs-Elysees, about 70 m), so a street lit from its edges is never cut off.
+ */
+const LAMP_LIST_SEARCH_M = 100;
 
 type Tags = Record<string, string>;
 interface Way { id: number; tags: Tags; idx: number[] }
@@ -50,7 +66,15 @@ class PointGrid {
     if (!c) this.cells.set(k, (c = []));
     c.push({ lat, lng, id });
   }
-  /** Ids of points within r metres (r ≤ CELL_M · reach). */
+  /** Calls fn for every point within r metres. */
+  each(lat: number, lng: number, r: number, fn: (p: { lat: number; lng: number; id: number }) => void) {
+    const [a, b] = this.key(lat, lng);
+    const reach = Math.ceil(r / CELL_M);
+    for (let i = a - reach; i <= a + reach; i++)
+      for (let j = b - reach; j <= b + reach; j++)
+        for (const p of this.cells.get(`${i},${j}`) ?? []) if (haversineMeters(lat, lng, p.lat, p.lng) <= r) fn(p);
+  }
+  /** Ids of points within r metres. */
   near(lat: number, lng: number, r: number, out: Set<number>) {
     const [a, b] = this.key(lat, lng);
     const reach = Math.ceil(r / CELL_M);
@@ -58,6 +82,14 @@ class PointGrid {
       for (let j = b - reach; j <= b + reach; j++)
         for (const p of this.cells.get(`${i},${j}`) ?? []) if (haversineMeters(lat, lng, p.lat, p.lng) <= r) out.add(p.id);
   }
+}
+
+/** Metres from point p to segment a-b (all in local metres). */
+function pointToSegment(px: number, py: number, ax: number, ay: number, bx: number, by: number): number {
+  const dx = bx - ax, dy = by - ay;
+  const len2 = dx * dx + dy * dy;
+  const t = len2 > 0 ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / len2)) : 0;
+  return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
 }
 
 async function exportCity(id: string) {
@@ -99,6 +131,41 @@ async function exportCity(id: string) {
   }
   const tRead = performance.now();
 
+  // The city's own lamp list, one grid per kind and tunnel / not tunnel.
+  const lampGrids = new Map<string, PointGrid>();
+  const lampKey = (kind: LampKind, tunnel: boolean) => `${kind}:${tunnel}`;
+  let listArea: Area | null = null;
+  if (config.lampInventory) {
+    listArea = await loadArea(id, extract, config.lampInventory.areaRelation, RAW_DIR);
+    console.log(`  lamp list area: OSM relation ${listArea.relationId} "${listArea.name}", ${listArea.lines.length} boundary ways`);
+    const list = await loadLamps(id, config.lampInventory.url, b, RAW_DIR);
+    for (const [i, l] of list.lamps.entries()) {
+      const k = lampKey(l.kind, l.tunnel);
+      if (!lampGrids.has(k)) lampGrids.set(k, new PointGrid(lngScale));
+      lampGrids.get(k)!.add(l.lat, l.lng, i);
+    }
+    const n = (kind: LampKind) => list.lamps.filter((l) => l.kind === kind).length;
+    console.log(`  lamp list (${config.lampInventory.source}, ${config.lampInventory.licence}): ${list.rows} rows, ` +
+      `${n("night")} lit every night, ${n("parkHours")} park hours, ${list.skipped} not used`);
+  }
+  const toX = (la: number, lo: number): [number, number] => [lo * METERS_PER_DEGREE * lngScale, la * METERS_PER_DEGREE];
+  /** Metres from the way's line to the nearest listed lamp of this kind; null when none within the search limit. */
+  const nearestLamp = (pts: number[], kind: LampKind, tunnel: boolean): number | null => {
+    const grid = lampGrids.get(lampKey(kind, tunnel));
+    if (!grid) return null;
+    let best = Infinity;
+    for (let s = 0; s + 1 < pts.length; s++) {
+      const a = pts[s], c = pts[s + 1];
+      const [ax, ay] = toX(lat[a], lng[a]), [cx, cy] = toX(lat[c], lng[c]);
+      const half = haversineMeters(lat[a], lng[a], lat[c], lng[c]) / 2;
+      grid.each((lat[a] + lat[c]) / 2, (lng[a] + lng[c]) / 2, LAMP_LIST_SEARCH_M + half, (p) => {
+        const [px, py] = toX(p.lat, p.lng);
+        best = Math.min(best, pointToSegment(px, py, ax, ay, cx, cy));
+      });
+    }
+    return best <= LAMP_LIST_SEARCH_M ? best : null;
+  };
+
   // How many walkable ways meet at each point.
   const waysAt = new Uint16Array(lat.length);
   for (const w of ways) for (const i of new Set(w.idx)) if (i >= 0) waysAt[i]++;
@@ -111,6 +178,7 @@ async function exportCity(id: string) {
     "has_name", "has_ref", "access", "foot", "bicycle", "other_tags",
     "length_m", "points", "straightness", "dist_centre_m", "start_ways", "end_ways", "crossings",
     "lamps_along", "shops_near", "food_near", "stops_near",
+    "lamp_list_covers", "city_lamp_m", "city_lamp_parkhours_m",
   ];
   const rows: string[] = [header.join(",")];
   const summary = { ways: 0, lengthKm: 0, known: { lit: [0, 0], paved: [0, 0], sidewalk: [0, 0] } as Record<string, number[]>, sidewalkWays: 0, sidewalkKm: 0 };
@@ -139,6 +207,9 @@ async function exportCity(id: string) {
     const lamps = tmp.size;
     const count = (k: PoiKind) => { tmp.clear(); grids[k].near(mLat, mLng, NEARBY_RADIUS_M, tmp); return tmp.size; };
 
+    const inTunnel = !!t.tunnel && t.tunnel !== "no";
+    const listLamp = (kind: LampKind) => (lampGrids.size ? nearestLamp(pts, kind, inTunnel)?.toFixed(1) : undefined);
+
     const y = answers(t);
     const applies = sidewalkApplies(t);
     rows.push([
@@ -149,6 +220,7 @@ async function exportCity(id: string) {
       !!t.name, !!t.ref, t.access, t.foot, t.bicycle, otherTagCount(t),
       len.toFixed(1), pts.length, len > 0 ? (straight / len).toFixed(3) : "", dist.toFixed(0), waysAt[first], waysAt[last], crossings,
       lamps, count("shop"), count("food"), count("stop"),
+      listArea ? insideArea(listArea, mLat, mLng) : undefined, listLamp("night"), listLamp("parkHours"),
     ].map(csvField).join(","));
 
     summary.ways++;

@@ -25,6 +25,17 @@ export interface CityConfig {
   timeZone?: string;
   /** Where the planner benchmark draws starts and ends; the central part of bbox when missing. */
   benchArea?: BBox;
+  /**
+   * The city's own list of public street lamps (open data), for checking and adding to OSM's lit answers in the
+   * street model (src/data/lampInventory.ts). Only cities that publish one; never used by the planner.
+   */
+  lampInventory?: {
+    url: string;
+    source: string;
+    licence: string;
+    /** OSM boundary relation of the area the list covers (the city itself); streets outside it are not covered. */
+    areaRelation: number;
+  };
 }
 
 /**

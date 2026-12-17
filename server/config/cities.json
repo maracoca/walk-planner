@@ -22,6 +22,12 @@
     "timeZone": "Europe/Paris",
     "extractUrl": "https://download.geofabrik.de/europe/france/ile-de-france-latest.osm.pbf",
     "bbox": { "south": 48.815, "west": 2.25, "north": 48.905, "east": 2.42 },
-    "ratingMean": 4.15
+    "ratingMean": 4.15,
+    "lampInventory": {
+      "url": "https://opendata.paris.fr/api/explore/v2.1/catalog/datasets/eclairage-public/exports/csv?select=x_wgs84,y_wgs84,voie_categorie,lib_regime",
+      "source": "Ville de Paris, Eclairage public (opendata.paris.fr)",
+      "licence": "ODbL",
+      "areaRelation": 7444
+    }
   }
 ]
