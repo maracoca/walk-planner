@@ -44,6 +44,19 @@ test("asks only about streets with something unknown, longest first, one entry p
   assert.ok(qs[0].meters > qs[1].meters);
 });
 
+test("with the street model, the least sure street and property come first", () => {
+  const chances: Record<number, Record<string, number>> = { 11: { lit: 0.95, paved: 0.9, sidewalk: 0.7 }, 33: { lit: 0.5, paved: 0.99 } };
+  const qs = streetQuestions(lineGraph(), [walk], { chance: (w, q) => chances[w]?.[q] ?? null });
+  assert.deepEqual(qs.map((q) => q.wayId), [33, 11], "way 33 (a 50 % chance) before the longer way 11");
+  assert.deepEqual(qs[0].properties, ["lit", "surface"]);
+  assert.deepEqual(qs[1].properties, ["sidewalk", "surface", "lit"]);
+  assert.deepEqual(qs[1].chances, { lit: 0.95, surface: 0.9, sidewalk: 0.7 });
+
+  const onlyOne = streetQuestions(lineGraph(), [walk], { chance: (w, q) => (w === 33 && q === "lit" ? 0.99 : null) });
+  assert.deepEqual(onlyOne.map((q) => q.wayId), [33, 11], "streets with a chance before streets without");
+  assert.equal(onlyOne[1].chances, undefined);
+});
+
 test("no questions when the city was built without way ids", () => {
   const g = lineGraph();
   delete g.edgeWayId;

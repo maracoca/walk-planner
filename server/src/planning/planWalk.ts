@@ -382,7 +382,7 @@ export async function planWalk(city: CityData, req: PlanRequest, options: PlanOp
             optionalStops: result.stops.filter((s) => !input.items[s.itemIndex].required).length,
             allowedPerStopMinutes: result.optionalAllowanceMinutes ?? 0,
           },
-    /** Streets on this walk the app may ask about (unknown lighting), and how to ask. */
-    questions: { rules: questionRules(), streets: streetQuestions(graph, paths) },
+    /** Streets on this walk the app may ask about (unknown lighting, surface or sidewalks), and how to ask. */
+    questions: { rules: questionRules(), streets: streetQuestions(graph, paths, city.streetChances) },
   };
 }

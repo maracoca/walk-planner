@@ -163,7 +163,7 @@ export const PARAMS = {
   questionCandidates: p(
     10,
     "cost-limit",
-    "Most streets sent with a plan as possible questions (longest first); the app asks only a few of them.",
+    "Most streets sent with a plan as possible questions (least sure first with the street model, otherwise longest first); the app asks only a few of them.",
   ),
   questionMaxPerWalk: p(3, "assumed", "Most questions asked during one walk."),
   questionMinGapSeconds: p(180, "assumed", "Least time between two questions during a walk."),

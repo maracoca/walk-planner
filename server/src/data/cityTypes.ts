@@ -82,4 +82,14 @@ export interface CityData {
   places: OsmPlace[];
   /** Places whose tags contain every key=value of `tags` ("*" = any value). */
   placesMatching(tags: Record<string, string>): OsmPlace[];
+  /**
+   * The street model's chances for streets the map says nothing about (src/model/streetModel.ts). Set by the API
+   * server when a saved model and the city's street table exist; only used to choose which streets to ask about.
+   */
+  streetChances?: StreetChanceLookup;
+}
+
+export interface StreetChanceLookup {
+  /** Chance of yes (lit / paved / has a sidewalk); null when the street is answered or not in the street table. */
+  chance(wayId: number, question: "lit" | "paved" | "sidewalk"): number | null;
 }

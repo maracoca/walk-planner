@@ -14,7 +14,7 @@
  *
  * The answers are uploaded to OpenStreetMap in the user's name (osmClient.ts).
  */
-import type { StreetGraph } from "../data/cityTypes.js";
+import type { StreetChanceLookup, StreetGraph } from "../data/cityTypes.js";
 import { PARAMS } from "../params.js";
 import type { LatLng, Path } from "../routing/router.js";
 import { judgeStreet, streetProperty } from "../routing/streetProperties.js";
@@ -68,6 +68,8 @@ export interface StreetQuestion {
   meters: number;
   /** The walked parts of the street, as [lat, lng] lines (one per stretch). */
   segments: LatLng[][];
+  /** The street model's chance of yes for each property (src/model/streetModel.ts), when it has one. */
+  chances?: Partial<Record<QuestionProperty, number>>;
 }
 
 export interface QuestionRules {
@@ -182,8 +184,12 @@ export function hasSeparateSidewalk(graph: StreetGraph, segments: LatLng[][]): b
   return false;
 }
 
-/** Streets on the walk with something unknown, longest stretch first. Empty when the city has no way ids. */
-export function streetQuestions(graph: StreetGraph, paths: Path[]): StreetQuestion[] {
+/**
+ * Streets on the walk with something unknown. With the street model's chances: the streets it is least sure about
+ * first (an answer there teaches it the most, E61), and on each street the least sure property first. Streets
+ * without a chance, and all streets without a model, follow longest stretch first. Empty when the city has no way ids.
+ */
+export function streetQuestions(graph: StreetGraph, paths: Path[], chances?: StreetChanceLookup): StreetQuestion[] {
   const wayIds = graph.edgeWayId;
   if (!wayIds) return [];
   const byWay = new Map<number, StreetQuestion>();
@@ -217,10 +223,36 @@ export function streetQuestions(graph: StreetGraph, paths: Path[]): StreetQuesti
     if (q.properties.includes("sidewalk") && hasSeparateSidewalk(graph, q.segments)) {
       q.properties = q.properties.filter((p) => p !== "sidewalk");
     }
-    if (q.properties.length > 0) out.push(q);
+    if (q.properties.length > 0) out.push(chances ? withChances(q, chances) : q);
   }
   return out
-    .sort((x, y) => y.meters - x.meters)
+    .sort((x, y) => (unsureness(y) ?? -1) - (unsureness(x) ?? -1) || y.meters - x.meters)
     .slice(0, PARAMS.questionCandidates.value)
     .map((q) => ({ ...q, meters: Math.round(q.meters) }));
+}
+
+/** The street model's question for each street question. */
+const MODEL_QUESTION = { lit: "lit", surface: "paved", sidewalk: "sidewalk" } as const;
+
+/** How unsure a chance is: 1 at 50 %, 0 at 0 % or 100 %. */
+export function unsure(p: number): number {
+  return 1 - Math.abs(2 * p - 1);
+}
+
+/** Adds the model's chances and puts the properties in order, least sure first (those without a chance last). */
+function withChances(q: StreetQuestion, lookup: StreetChanceLookup): StreetQuestion {
+  const chances: Partial<Record<QuestionProperty, number>> = {};
+  for (const p of q.properties) {
+    const c = lookup.chance(q.wayId, MODEL_QUESTION[p]);
+    if (c !== null) chances[p] = Math.round(c * 1000) / 1000;
+  }
+  if (Object.keys(chances).length === 0) return q;
+  const u = (p: QuestionProperty) => (chances[p] === undefined ? -1 : unsure(chances[p]!));
+  return { ...q, properties: [...q.properties].sort((a, b) => u(b) - u(a)), chances };
+}
+
+/** The street's least sure chance, or null when the model has none for it. */
+function unsureness(q: StreetQuestion): number | null {
+  const values = Object.values(q.chances ?? {});
+  return values.length ? Math.max(...values.map(unsure)) : null;
 }

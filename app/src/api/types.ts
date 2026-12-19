@@ -167,6 +167,8 @@ export interface StreetQuestion {
   meters: number;
   /** Walked parts of the street, as [lat, lng] lines. */
   segments: [number, number][][];
+  /** The street model's chance of yes per property; when present, properties come least sure first. */
+  chances?: Partial<Record<QuestionProperty, number>>;
 }
 
 export interface QuestionRules {

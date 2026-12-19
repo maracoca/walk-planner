@@ -94,7 +94,8 @@ Response:
     "rules": { "maxPerWalk": 3, "minGapSeconds": 180, "showSeconds": 10, "minWalkedMeters": 30, "nearWayMeters": 25 },
     "streets": [
       { "wayId": 13341852, "properties": ["lit", "surface"], "name": "Strada Ilie Măcelaru", "meters": 119,
-        "segments": [[[46.768, 23.585], [46.767, 23.586]]] }   // walked parts of the OSM way, [lat, lng]
+        "segments": [[[46.768, 23.585], [46.767, 23.586]]],     // walked parts of the OSM way, [lat, lng]
+        "chances": { "lit": 0.62, "surface": 0.97 } }         // street model's chance of yes; only with the model
     ]                                    // empty when the city was built without OSM way ids
   }
 }
@@ -119,6 +120,11 @@ they are on (at most one question per street):
 | `lit` | "Are there street lamps here?" (by day) / "Is this street lit?" (after dark) | `yes` → `lit=yes`, `no` → `lit=no` |
 | `surface` | "Is this street paved?" | `yes` → `surface=paved`, `no` → `surface=unpaved` |
 | `sidewalk` | "Does this street have a sidewalk?" (roads with traffic only; not when a sidewalk is drawn as its own path alongside) | `both` → `sidewalk=both`, `none` → `sidewalk=no`, `one_side` → kept in the app only (`sidewalk=yes`), since OSM needs to know which side |
+
+Which streets: with the street model (a saved model in `server/data/models/` and the city's street table from
+`npm run export:streets`), the streets the model is least sure about come first, and on each street the property it
+is least sure about (an answer there teaches it the most; each answer also updates the model's guesses for the
+streets within 500 m at once). Without the model: longest walked stretch first.
 
 Answers are uploaded in the user's own name (one changeset per walk) and also kept in `server/data/street-answers.jsonl`,
 so the next plan uses them.

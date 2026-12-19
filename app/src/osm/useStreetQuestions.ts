@@ -60,7 +60,8 @@ const MAX_ACCURACY_M = 40;
 /**
  * Follows the walk by GPS and asks about streets whose lighting, surface or sidewalks are unknown, Waze-style:
  * only once the user has walked part of the street, at most a few per walk, with a pause between them, and
- * one question per street (the kind asked least so far in this walk, so the questions vary).
+ * one question per street (the one the street model is least sure of, or without the model the kind asked least so far
+ * in this walk, so the questions vary).
  * Answers are kept until the walk ends (or the app goes to the background) and then sent in one go.
  */
 export function useStreetQuestions(opts: {
@@ -137,7 +138,10 @@ export function useStreetQuestions(opts: {
       asked.current.add(street.wayId);
       lastAskedAt.current = now;
       const kinds = askedKinds.current;
-      const property = [...street.properties].sort((a, b) => (kinds.get(a) ?? 0) - (kinds.get(b) ?? 0))[0];
+      // With the street model's chances the server lists the least sure property first; without, vary the questions.
+      const property = street.chances
+        ? street.properties[0]
+        : [...street.properties].sort((a, b) => (kinds.get(a) ?? 0) - (kinds.get(b) ?? 0))[0];
       kinds.set(property, (kinds.get(property) ?? 0) + 1);
       Vibration.vibrate(200);
       activeRef.current = questionFor(street, property, isDark(new Date(now), p));

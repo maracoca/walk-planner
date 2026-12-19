@@ -58,23 +58,24 @@ export function applyAnswer(graph: StreetGraph, a: Pick<StreetAnswer, "wayId" | 
   return edges.length;
 }
 
-export async function loadAnswers(graph: StreetGraph, city: string): Promise<number> {
+/** Applies the city's saved answers to the graph and returns them. */
+export async function loadAnswers(graph: StreetGraph, city: string): Promise<StreetAnswer[]> {
   let text: string;
   try {
     text = await readFile(ANSWERS_FILE, "utf8");
   } catch {
-    return 0;
+    return [];
   }
-  let n = 0;
+  const out: StreetAnswer[] = [];
   for (const line of text.split("\n")) {
     if (!line.trim()) continue;
     const a = JSON.parse(line) as StoredAnswer;
     if (a.city === city) {
       applyAnswer(graph, a);
-      n++;
+      out.push(a);
     }
   }
-  return n;
+  return out;
 }
 
 export async function recordAnswers(graph: StreetGraph, city: string, result: UploadResult): Promise<void> {

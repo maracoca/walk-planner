@@ -9,14 +9,30 @@ import { indexes } from "./understand/vocabulary.js";
 import { authorizeUrl, exchangeCode, osmConfig, OsmAuthError, OsmError, uploadAnswers, userName, type StreetAnswer } from "./osm/osmClient.js";
 import { loadAnswers, recordAnswers } from "./osm/answerStore.js";
 import { ANSWERS, validAnswer } from "./osm/streetQuestions.js";
+import { answerValue, loadStreetChances, type ModelQuestion } from "./model/streetModel.js";
 
 const cityId = process.env.CITY?.trim() || "cluj-napoca";
 const started = Date.now();
 const city = await loadCity(cityId);
 await indexes();
-const answersApplied = await loadAnswers(city.graph, cityId);
+const savedAnswers = await loadAnswers(city.graph, cityId);
 const osm = osmConfig();
-console.log(`Loaded ${city.config.name}: ${city.graph.nodeCount} street nodes, ${city.places.length} places, ${answersApplied} street answers (${Date.now() - started} ms)`);
+console.log(`Loaded ${city.config.name}: ${city.graph.nodeCount} street nodes, ${city.places.length} places, ${savedAnswers.length} street answers (${Date.now() - started} ms)`);
+
+/** The street model's question an app answer is about. */
+const modelQuestion = (property: StreetAnswer["property"]): ModelQuestion => (property === "surface" ? "paved" : property);
+
+// The street model's chances, used to ask about the streets it is least sure of (E61, E62).
+const model = await loadStreetChances(cityId);
+if (model.chances) {
+  const t = Date.now();
+  for (const a of savedAnswers) model.chances.setKnown(a.wayId, modelQuestion(a.property), answerValue(a.value));
+  model.chances.computeAll();
+  city.streetChances = model.chances;
+  console.log(`  Street model: ${model.note}, chances worked out in ${Date.now() - t} ms`);
+} else {
+  console.log(`  Street model off: ${model.note}; street questions go longest street first.`);
+}
 if (!city.graph.edgeWayId) console.log(`  Street questions are off: rebuild the city to store OSM way ids (npm run build:city -- ${cityId}).`);
 console.log(osm ? `  OSM: ${osm.server}, upload ${osm.upload ? "ON" : "off (dry run)"}` : "  OSM: off (set OSM_CLIENT_ID to ask street questions)");
 
@@ -102,6 +118,9 @@ app.post("/api/osm/answers", async (req, res) => {
   const user = await userName(cfg, token);
   const result = await uploadAnswers(cfg, token, answers);
   await recordAnswers(city.graph, cityId, result);
+  let changed = 0;
+  for (const a of [...result.applied, ...result.appOnly]) changed += model.chances?.answer(a.wayId, modelQuestion(a.property), answerValue(a.value)) ?? 0;
+  if (model.chances) console.log(`  street model: ${changed} nearby chance(s) worked out again`);
   console.log(`  ${user}: ${result.applied.length} street answer(s) ${result.mode === "upload" ? `uploaded, changeset ${result.changesetId}` : "(dry run)"}, ${result.appOnly.length} kept in the app only, ${result.skipped.length} skipped`);
   res.json(result);
 });
