@@ -1,9 +1,14 @@
 /**
  * A city's own list of public street lamps (open data), used by the street-table export to check and add to OSM's
- * `lit` answers (docs/experiments.md, E53). Only Paris publishes one of our cities: "Eclairage public", one row per
- * lamp, from the maintenance database of the city's lighting contractor, ODbL.
+ * `lit` answers (docs/experiments.md, E53). Two formats:
+ *   - "paris": "Eclairage public" (Ville de Paris), one row per lamp, from the maintenance database of the city's
+ *     lighting contractor, ODbL; columns x_wgs84, y_wgs84, voie_categorie, lib_regime (below).
+ *   - "nantes": "Luminaires d'éclairage public de Nantes Métropole", one row per fixture, Licence Ouverte 2.0
+ *     (E60); a column geo_point_2d ("lat, lng"). It has no lighting hours or tunnel marks, so every fixture counts
+ *     as lit every night and none as a tunnel lamp; public, communal and private fixtures all count (a lamp lights the
+ *     way whoever owns it).
  *
- * Each lamp is sorted by its lighting hours (`lib_regime`) and place (`voie_categorie`):
+ * Paris lamps are sorted by its lighting hours (`lib_regime`) and place (`voie_categorie`):
  *   - night:     lit every night ("HORAIRE EP" = the public-lighting hours, dusk to dawn; "24/24"; "REGIME PERMANENT")
  *   - parkHours: lit only while a park or square is open ("HORAIRE SQUARE…", "BUTTES CHAUMONT")
  *   - not used:  daytime extra lights in tunnels ("JOUR", "PLEIN SOLEIL"), lights switched on demand, decorative
@@ -44,8 +49,10 @@ export function splitCsvLine(line: string, sep = ";"): string[] {
   return out;
 }
 
+export type LampFormat = "paris" | "nantes";
+
 /** Lamps inside bbox that count (see lampKind), from the CSV text. */
-export function parseLamps(text: string, bbox: BBox): { lamps: Lamp[]; rows: number; skipped: number } {
+export function parseLamps(text: string, bbox: BBox, format: LampFormat = "paris"): { lamps: Lamp[]; rows: number; skipped: number } {
   const lines = text.replace(/^﻿/, "").split(/\r?\n/).filter((l) => l.trim() !== "");
   const head = splitCsvLine(lines[0]);
   const col = (name: string) => {
@@ -53,14 +60,25 @@ export function parseLamps(text: string, bbox: BBox): { lamps: Lamp[]; rows: num
     if (i < 0) throw new Error(`Lamp list has no column "${name}" (columns: ${head.join(", ")})`);
     return i;
   };
-  const [cx, cy, cCat, cReg] = [col("x_wgs84"), col("y_wgs84"), col("voie_categorie"), col("lib_regime")];
   const lamps: Lamp[] = [];
   let skipped = 0;
+  const inside = (lat: number, lng: number) =>
+    Number.isFinite(lat) && Number.isFinite(lng) && lat >= bbox.south && lat <= bbox.north && lng >= bbox.west && lng <= bbox.east;
+  if (format === "nantes") {
+    const cp = col("geo_point_2d");
+    for (const line of lines.slice(1)) {
+      const [lat, lng] = (splitCsvLine(line)[cp] ?? "").split(",").map((v) => Number(v.trim()));
+      if (inside(lat, lng)) lamps.push({ lat, lng, kind: "night", tunnel: false });
+      else skipped++;
+    }
+    return { lamps, rows: lines.length - 1, skipped };
+  }
+  const [cx, cy, cCat, cReg] = [col("x_wgs84"), col("y_wgs84"), col("voie_categorie"), col("lib_regime")];
   for (const line of lines.slice(1)) {
     const f = splitCsvLine(line);
     const lng = Number(f[cx]), lat = Number(f[cy]);
     const kind = lampKind(f[cReg] ?? "");
-    if (!kind || !Number.isFinite(lat) || !Number.isFinite(lng) || lat < bbox.south || lat > bbox.north || lng < bbox.west || lng > bbox.east) {
+    if (!kind || !inside(lat, lng)) {
       skipped++;
       continue;
     }
@@ -70,7 +88,7 @@ export function parseLamps(text: string, bbox: BBox): { lamps: Lamp[]; rows: num
 }
 
 /** The city's lamp list, downloaded once into rawDir (not in git). */
-export async function loadLamps(cityId: string, url: string, bbox: BBox, rawDir: string) {
+export async function loadLamps(cityId: string, url: string, bbox: BBox, rawDir: string, format: LampFormat = "paris") {
   const file = path.join(rawDir, `${cityId}-lamps.csv`);
   if (!existsSync(file)) {
     await mkdir(rawDir, { recursive: true });
@@ -81,5 +99,5 @@ export async function loadLamps(cityId: string, url: string, bbox: BBox, rawDir:
     await writeFile(`${file}.part`, await res.text());
     await rename(`${file}.part`, file);
   }
-  return { file, ...parseLamps(await readFile(file, "utf8"), bbox) };
+  return { file, ...parseLamps(await readFile(file, "utf8"), bbox, format) };
 }

@@ -29,5 +29,19 @@
       "licence": "ODbL",
       "areaRelation": 7444
     }
+  },
+  {
+    "id": "nantes",
+    "name": "Nantes",
+    "timeZone": "Europe/Paris",
+    "extractUrl": "https://download.geofabrik.de/europe/france/pays-de-la-loire-latest.osm.pbf",
+    "bbox": { "south": 47.175, "west": -1.65, "north": 47.3, "east": -1.475 },
+    "lampInventory": {
+      "url": "https://data.nantesmetropole.fr/api/explore/v2.1/catalog/datasets/244400404_luminaires-eclairage-public-nantes-metropole/exports/csv?select=geo_point_2d,statut,secteur,commune",
+      "source": "Nantes Métropole, Luminaires d'éclairage public (data.nantesmetropole.fr)",
+      "licence": "Licence Ouverte 2.0",
+      "format": "nantes",
+      "areaRelation": 59874
+    }
   }
 ]

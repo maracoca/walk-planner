@@ -33,6 +33,8 @@ export interface CityConfig {
     url: string;
     source: string;
     licence: string;
+    /** How the list's CSV is laid out (src/data/lampInventory.ts); "paris" when missing. */
+    format?: "paris" | "nantes";
     /** OSM boundary relation of the area the list covers (the city itself); streets outside it are not covered. */
     areaRelation: number;
   };

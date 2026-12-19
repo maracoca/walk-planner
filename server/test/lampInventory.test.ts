@@ -47,3 +47,17 @@ test("a point is inside an area made of separate boundary ways", () => {
   assert.equal(insideArea(area, 1, 1), false); // in the hole
   assert.equal(insideArea(area, 3, 1), false);
 });
+
+test("the Nantes lamp list is read from its single position column", () => {
+  const text = "﻿geo_point_2d;statut;secteur;commune\r\n" +
+    "47.2, -1.6;Public;Opérateur public;NANTES\r\n" +
+    "47.21, -1.55;Privé;CITELUM;NANTES\r\n" +
+    "46.0, -1.6;Public;Opérateur public;ELSEWHERE\r\n";
+  const r = parseLamps(text, { south: 47.1, west: -1.7, north: 47.3, east: -1.4 }, "nantes");
+  assert.equal(r.rows, 3);
+  assert.equal(r.skipped, 1);
+  assert.deepEqual(r.lamps, [
+    { lat: 47.2, lng: -1.6, kind: "night", tunnel: false },
+    { lat: 47.21, lng: -1.55, kind: "night", tunnel: false },
+  ]);
+});

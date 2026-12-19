@@ -138,7 +138,7 @@ async function exportCity(id: string) {
   if (config.lampInventory) {
     listArea = await loadArea(id, extract, config.lampInventory.areaRelation, RAW_DIR);
     console.log(`  lamp list area: OSM relation ${listArea.relationId} "${listArea.name}", ${listArea.lines.length} boundary ways`);
-    const list = await loadLamps(id, config.lampInventory.url, b, RAW_DIR);
+    const list = await loadLamps(id, config.lampInventory.url, b, RAW_DIR, config.lampInventory.format);
     for (const [i, l] of list.lamps.entries()) {
       const k = lampKey(l.kind, l.tunnel);
       if (!lampGrids.has(k)) lampGrids.set(k, new PointGrid(lngScale));
