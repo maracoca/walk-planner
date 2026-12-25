@@ -64,9 +64,15 @@ the `placeId` of every stop shown so far in `avoid`. Changing one stop: send the
 other stops in `choose`. A picked place wins over `avoid`. An avoided place comes back only when its stop would be lost
 without it, and `notices` says so. No new searches are made: the places come from the first answer's searches (saved).
 
+**A new route during a walk.** When the user has left the route (rules in the answer's `reroute`), the app sends: its position
+as `origin`, the plan's end, the minutes left, the items still to come, and `places`: the stops still to come
+(`itemId`, `placeId`, `name`, `lat`, `lng`, `source`, `rating`, `ratingCount`, `address`). Only these places are considered and
+nothing is searched. Their opening hours are known when the server still remembers the first plan.
+
 Response:
 ```jsonc
 {
+  "reroute": { "offRouteMeters": 40, "offRouteSeconds": 15, "offRouteWalkedMeters": 20, "gapSeconds": 45, "reachedMeters": 35 },
   "departAt": "2026-11-14T13:00:00.000Z",
   "origin": { "name": "Gara Cluj-Napoca", "lat": 46.78, "lng": 23.58 },
   "destination": { "name": "Parcul Central", "lat": 46.77, "lng": 23.57 },

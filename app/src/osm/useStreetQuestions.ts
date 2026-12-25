@@ -71,8 +71,10 @@ export function useStreetQuestions(opts: {
   questions: StreetQuestions | undefined;
   session: OsmSession | null;
   onLoginExpired: () => void;
+  /** Every position of the walk, also without questions. */
+  onPosition?: (loc: Location.LocationObject) => void;
 }) {
-  const { questions, session, onLoginExpired } = opts;
+  const { questions, session, onLoginExpired, onPosition } = opts;
   const [walking, setWalking] = useState(false);
   const [active, setActive] = useState<ActiveQuestion | null>(null);
   const [status, setStatus] = useState<WalkStatus>({ kind: 'idle' });
@@ -116,6 +118,7 @@ export function useStreetQuestions(opts: {
 
   const onFix = useCallback(
     (loc: Location.LocationObject) => {
+      onPosition?.(loc);
       if (!questions) return;
       const { latitude, longitude, accuracy } = loc.coords;
       if (accuracy != null && accuracy > MAX_ACCURACY_M) return;
@@ -154,8 +157,13 @@ export function useStreetQuestions(opts: {
       activeRef.current = questionFor(street, property, isDark(new Date(now), p));
       setActive(activeRef.current);
     },
-    [questions],
+    [questions, onPosition],
   );
+  // The subscription outlives a changed route: restarting it would lose positions.
+  const onFixRef = useRef(onFix);
+  useEffect(() => {
+    onFixRef.current = onFix;
+  }, [onFix]);
 
   // GPS only while walking, and only in the foreground (Expo Go has no background location).
   useEffect(() => {
@@ -172,7 +180,7 @@ export function useStreetQuestions(opts: {
         return;
       }
       try {
-        sub = await Location.watchPositionAsync({ accuracy: Location.Accuracy.High, distanceInterval: 5 }, onFix, (reason) =>
+        sub = await Location.watchPositionAsync({ accuracy: Location.Accuracy.High, distanceInterval: 5 }, (loc) => onFixRef.current(loc), (reason) =>
           setStatus({ kind: 'no-location', message: `GPS stopped: ${reason}`, openSettings: false }),
         );
         if (cancelled) sub.remove();
@@ -187,7 +195,7 @@ export function useStreetQuestions(opts: {
       cancelled = true;
       sub?.remove();
     };
-  }, [walking, onFix]);
+  }, [walking]);
 
   // Leaving the result screen ends the walk: send what we have.
   const sendRef = useRef(send);

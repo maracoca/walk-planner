@@ -127,13 +127,20 @@ export default function App() {
             error={error}
           />
         )}
-        {screen === 'result' && plan && planned && (
+        {screen === 'result' && plan && (
           <ResultScreen
             plan={plan}
+            items={items}
+            street={street}
+            onRerouted={(next) => {
+              setPlan(next);
+              // The first request no longer describes this plan.
+              setPlanned(null);
+            }}
             onEdit={() => go('review')}
             onNew={newPlan}
-            onOtherPlaces={() => runPlan(otherPlaces(planned, plan))}
-            onChangeStop={(i, placeId) => runPlan(withStop(planned, plan, i, placeId))}
+            onOtherPlaces={planned && (() => runPlan(otherPlaces(planned, plan)))}
+            onChangeStop={planned && ((i, placeId) => runPlan(withStop(planned, plan, i, placeId)))}
             loading={loading}
             error={error}
           />

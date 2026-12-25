@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { buildStreetGraph } from "../src/data/cityStore.js";
 import type { CityData, OsmPlace } from "../src/data/cityTypes.js";
 import { canFit } from "../src/places/candidates.js";
-import { planWalk } from "../src/planning/planWalk.js";
+import { planWalk, withoutWayBack } from "../src/planning/planWalk.js";
 import type { Item, StreetPreference } from "../src/types.js";
 
 /**
@@ -121,4 +121,34 @@ test("places that do not fit the time are not offered", async () => {
     const again = await planWalk(city([cafes[0], far]), { ...coffee, items: [item("coffee", cafe, { stayMinutes: 5 })], budgetMinutes: 17.2, choices: { avoid: [], choose: [{ itemId: "coffee", placeId: a.placeId }] } });
     assert.deepEqual(again.stops.map((s) => s.name), [a.name]);
   }
+});
+
+test("a new route during a walk uses only the given places, and searches nothing", async () => {
+  const c = city([...cafes, at("Bank", bank)]);
+  const first = await planWalk(c, coffee);
+  const stop = first.stops[0];
+  // Google types and a wish would need the network; with given places neither is looked at.
+  const items = [item("coffee", cafe, { googleTypes: ["cafe"], details: "with a terrace" })];
+  const from = { lat: 46.5 + 100 / 111_195, lng: 23.5, label: "Here" };
+  const places = [{ itemId: "coffee", placeId: stop.placeId, name: stop.name, lat: stop.lat, lng: stop.lng, source: stop.source, rating: null, ratingCount: null, address: null }];
+  const again = await planWalk(c, { ...coffee, origin: from, items, places });
+  assert.deepEqual(again.stops.map((s) => s.name), [stop.name]);
+  assert.ok(again.totals.walkMinutes <= first.totals.walkMinutes);
+  assert.deepEqual(again.notices, []);
+
+  const unknown = await planWalk(c, { ...coffee, items, places: [{ ...places[0], placeId: "google:from-before-a-restart", name: "Zama" }] });
+  assert.deepEqual(unknown.stops.map((s) => [s.name, s.openWholeStay]), [["Zama", null]]);
+  const none = await planWalk(c, { ...coffee, items: [], places: [] });
+  assert.equal(none.stops.length, 0);
+});
+
+test("a new route does not first go back to the last corner", () => {
+  const at = (north: number, east = 0): [number, number] => [46.5 + north / 111_195, 23.5 + east / (111_195 * Math.cos((46.5 * Math.PI) / 180))];
+  // On the street 60 m past the corner at 0; the route goes back to it and then on to 100 and 200.
+  const back = withoutWayBack([at(60, 5), at(0), at(100), at(200)], 60 + 200);
+  assert.equal(back.points.length, 4);
+  assert.ok(Math.abs(back.points[1][0] - at(60)[0]) < 1e-7);
+  assert.ok(Math.abs(back.meters - 145) < 1, `${back.meters}`);
+  // The route really goes the other way, or along a street the user is not on: nothing to cut.
+  for (const points of [[at(60, 5), at(0), at(-100)], [at(60, 80), at(0), at(100)]]) assert.deepEqual(withoutWayBack(points, 160), { points, meters: 160 });
 });

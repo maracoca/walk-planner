@@ -252,6 +252,55 @@ export function poolWithChoices(all: Candidate[], detourOf: (p: Point) => number
   return [...pool];
 }
 
+/** Places of recent plans, so that a new route during a walk knows their opening hours without a new search. In memory only. */
+const recent = new Map<string, Candidate>();
+
+function remember(list: ItemCandidates[]): ItemCandidates[] {
+  for (const { candidates } of list) {
+    for (const c of candidates) {
+      recent.delete(c.id);
+      recent.set(c.id, c);
+    }
+  }
+  for (const id of recent.keys()) {
+    if (recent.size <= PARAMS.recentPlaces.value) break;
+    recent.delete(id);
+  }
+  return list;
+}
+
+/** A place the app already has from an earlier plan (a stop still to come when the user left the route). */
+export interface GivenPlace {
+  itemId: string;
+  placeId: string;
+  name: string;
+  lat: number;
+  lng: number;
+  source: Candidate["source"];
+  rating: number | null;
+  ratingCount: number | null;
+  address: string | null;
+}
+
+/** The given places as each item's only candidates. Nothing is searched; opening hours are unknown after a server restart. */
+export function givenCandidates(items: Item[], given: GivenPlace[], ratingMean: number): ItemCandidates[] {
+  return items.map((item) => ({
+    candidates: given
+      .filter((g) => g.itemId === item.id)
+      .map(
+        (g): Candidate =>
+          recent.get(g.placeId) ?? {
+            id: g.placeId, name: g.name, lat: g.lat, lng: g.lng, rating: g.rating, ratingCount: g.ratingCount, address: g.address, source: g.source,
+            google: null, osmTags: null, hours: null, hoursSource: null, wish: null, osm: null,
+          },
+      ),
+    cityCount: null,
+    wishStatus: "none",
+    ratingMean,
+    dropped: { tooFar: 0, closed: 0, otherKind: 0 },
+  }));
+}
+
 export async function findCandidates(
   city: CityData,
   items: Item[],
@@ -274,7 +323,7 @@ export async function findCandidates(
   };
   const detour = (p: Point) => haversineMeters(origin, p) + haversineMeters(p, dest);
 
-  return Promise.all(
+  const found = await Promise.all(
     items.map(async (item) => {
       // OSM
       const osmAll = new Map<string, OsmPlace>();
@@ -371,4 +420,5 @@ export async function findCandidates(
       return { candidates: poolWithChoices(possible, detour, ratingMean, item.id, choices), cityCount, wishStatus, dropped, ratingMean };
     }),
   );
+  return remember(found);
 }

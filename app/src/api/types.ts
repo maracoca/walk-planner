@@ -87,6 +87,29 @@ export interface PlanRequest {
   avoid?: string[];
   /** Places the user picked for an item. */
   choose?: { itemId: string; placeId: string }[];
+  /** For a new route during a walk: the stops still to come. Nothing else is considered or searched. */
+  places?: KnownPlace[];
+}
+
+export interface KnownPlace {
+  itemId: string;
+  placeId: string;
+  name: string;
+  lat: number;
+  lng: number;
+  source: PlaceSource;
+  rating: number | null;
+  ratingCount: number | null;
+  address: string | null;
+}
+
+/** When the app asks for a new route (server/src/params.ts). */
+export interface RerouteRules {
+  offRouteMeters: number;
+  offRouteSeconds: number;
+  offRouteWalkedMeters: number;
+  gapSeconds: number;
+  reachedMeters: number;
 }
 
 export interface NamedPoint {
@@ -163,6 +186,8 @@ export interface Skipped {
 
 export interface PlanResponse {
   departAt?: string;
+  /** Missing in mock plans. */
+  reroute?: RerouteRules;
   origin: NamedPoint;
   destination: NamedPoint;
   stops: Stop[];

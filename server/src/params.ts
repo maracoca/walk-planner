@@ -119,6 +119,7 @@ export const PARAMS = {
     "assumed",
     "An optional stop ('if there's one along the way', 'if there's time') may add at most this share of the time left after the plan with only the required stops (without a time budget: of that plan's walk). 30 minutes left: 6 minutes. About the size of detours measured elsewhere: drivers' refuelling detours of about 5.6 minutes on 27.6-minute trips (Kuby, Kelley & Schoenemann 2013, Transportation Research Part D 25), walking routes 12-25 % longer than the shortest (Quercia et al. 2014; Malleson et al. 2018; Ge et al. 2023). Those are shares of the trip, not of spare time, so the value is an assumption. Varied in the evaluation (E42).",
   ),
+  recentPlaces: p(5_000, "cost-limit", "Places of recent plans kept in memory for new routes during a walk."),
   avoidedCandidates: p(3, "cost-limit", "When the user asks for other places, this many of the places already shown stay available per item, for when nothing else fits."),
   avoidPenaltyMinutes: p(10_000, "assumed", "A place the user asked to replace counts as this much worse: more than any walk, so it is used only when the stop would be lost without it."),
 
@@ -183,6 +184,12 @@ export const PARAMS = {
     "assumed",
     "A road is not asked about sidewalks when a sidewalk drawn as its own path runs alongside it (roughly parallel) within this distance of the road's centre line; such sidewalks usually lie 5-15 m from it.",
   ),
+
+  offRouteMeters: p(40, "assumed", "During a walk, the user has left the route when farther than this from it (streets are drawn at their middle, and phone GPS is often 5-10 m off, more between buildings)."),
+  offRouteSeconds: p(15, "assumed", "... for at least this long, so one bad GPS position does not change the route."),
+  offRouteWalkedMeters: p(20, "assumed", "... and after walking at least this far away from it, so standing still with a wandering GPS position does not count."),
+  rerouteGapSeconds: p(45, "assumed", "Least time between two new routes during a walk."),
+  stopReachedMeters: p(35, "assumed", "A stop counts as reached within this distance; it is left out of a new route."),
 
   maxSlots: p(7, "cost-limit", "Most stops searched exactly. Larger requests keep the first items and say so."),
   maxCountPerItem: p(5, "cost-limit", "Most stops for one item ('five museums')."),

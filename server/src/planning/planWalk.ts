@@ -6,7 +6,7 @@
  */
 import type { CityData } from "../data/cityTypes.js";
 import { PARAMS, metersPerMinute } from "../params.js";
-import { findCandidates, isPlace, NO_CHOICES, samePlace, type Candidate, type Choices } from "../places/candidates.js";
+import { findCandidates, givenCandidates, isPlace, NO_CHOICES, samePlace, type Candidate, type Choices, type GivenPlace } from "../places/candidates.js";
 import { findLocation, openFor } from "../places/google.js";
 import {
   costModel,
@@ -42,6 +42,8 @@ export interface PlanRequest {
   street: StreetPreference[];
   /** For a second plan: places to replace, and places the user picked (see Stop.alternatives in docs/api.md). */
   choices?: Choices;
+  /** For a new route during a walk: the only places considered; nothing is searched. */
+  places?: GivenPlace[];
 }
 
 export class UserError extends Error {}
@@ -157,7 +159,9 @@ export async function preparePlan(city: CityData, req: PlanRequest, options: Pla
   const { prefs: street, relaxed } = relaxUntilConnected(city.graph, req.street, so.node, sd.node);
   req = { ...req, street };
 
-  const found = await findCandidates(city, req.items, origin, dest, budget, startMs, req.choices);
+  const found = req.places
+    ? givenCandidates(req.items, req.places, city.config.ratingMean ?? PARAMS.ratingPriorMean.value)
+    : await findCandidates(city, req.items, origin, dest, budget, startMs, req.choices);
   const choices = req.choices ?? NO_CHOICES;
 
   // Points: 0 = start, 1 = end, then reachable candidates.
@@ -293,6 +297,27 @@ function alternativesFor(input: PlanInput, result: PlanResult): Array<Array<{ po
   });
 }
 
+/**
+ * Routes run between the map's points (corners and bends), so a walk that starts in the middle of a straight street first
+ * goes back to the nearest one. When the route then passes the start again, it is cut there. Used for new routes during
+ * a walk, where "go back 40 m first" would be wrong; points = [start, nearest map point, next map point, ...].
+ */
+export function withoutWayBack(points: LatLng[], meters: number): { points: LatLng[]; meters: number } {
+  if (points.length < 3) return { points, meters };
+  const [p, a, b] = points;
+  const kx = Math.cos((p[0] * Math.PI) / 180);
+  const dx = (b[1] - a[1]) * kx, dy = b[0] - a[0];
+  const len2 = dx * dx + dy * dy;
+  const t = len2 > 0 ? ((p[1] - a[1]) * kx * dx + (p[0] - a[0]) * dy) / len2 : 0;
+  if (t <= 0 || t >= 1) return { points, meters };
+  const at: LatLng = [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])];
+  const far = (x: LatLng, y: LatLng) => haversineMeters({ lat: x[0], lng: x[1] }, { lat: y[0], lng: y[1] });
+  const side = far(p, at);
+  // Beside the street, not merely somewhere in its direction.
+  if (side > PARAMS.questionNearWayMeters.value) return { points, meters };
+  return { points: [p, at, ...points.slice(2)], meters: Math.max(0, meters - far(p, a) - far(a, at) + side) };
+}
+
 export async function planWalk(city: CityData, req: PlanRequest, options: PlanOptions = {}) {
   const { budget, startMs, origin, dest, so, sd, found, snaps, pointPlace, unreachableItems, hard, prefModel, input, street, relaxed, preferenceEased } = await preparePlan(city, req, options);
   req = { ...req, street };
@@ -310,10 +335,10 @@ export async function planWalk(city: CityData, req: PlanRequest, options: PlanOp
     const leg = prefModel ? (jointPath ? { path: jointPath } : null) : walkLeg(graph, req.street, a.node, b.node, hard);
     if (!leg) throw new Error("A planned leg has no route");
     paths.push(leg.path);
-    const meters = leg.path.meters + a.snapMeters + b.snapMeters;
     const from = k === 0 ? origin : pointPlace[seq[k]]!;
     const to = k + 2 === seq.length ? dest : pointPlace[seq[k + 1]]!;
-    const points: LatLng[] = [[from.lat, from.lng], ...pathPoints(graph, leg.path), [to.lat, to.lng]];
+    const whole = { points: [[from.lat, from.lng], ...pathPoints(graph, leg.path), [to.lat, to.lng]] as LatLng[], meters: leg.path.meters + a.snapMeters + b.snapMeters };
+    const { points, meters } = k === 0 && req.places ? withoutWayBack(whole.points, whole.meters) : whole;
     legs.push({ points, meters: Math.round(meters), minutes: Math.round(minutesFor(meters)) });
   }
 
@@ -372,9 +397,9 @@ export async function planWalk(city: CityData, req: PlanRequest, options: PlanOp
       openWholeStay: c.hours ? openFor(c.hours, startMs, clock, s.stayMinutes) : null,
       /** Where the opening hours come from; null = unknown. */
       hoursSource: c.hoursSource,
+      /** For a second plan (choices) or a new route (places). */
+      placeId: c.id,
       ...(others && {
-        /** For a second plan (choices). */
-        placeId: c.id,
         /** Other places that fit here, nearest first. */
         alternatives: others[k].map(({ point, extraMinutes }) => {
           const o = pointPlace[point]!;
@@ -423,7 +448,8 @@ export async function planWalk(city: CityData, req: PlanRequest, options: PlanOp
   if (again.length > 0) notices.push(`Still in the plan, because no other place fits: ${again.map((c) => c.name).join(", ")}.`);
   if (preferenceEased) notices.push("Your street wishes are followed less closely on this walk: otherwise a stop you asked for would not fit in your time.");
   req.items.forEach((item, i) => {
-    if (!item.details.trim()) return;
+    // The first plan already said how the places of a new route fit the wish.
+    if (!item.details.trim() || req.places) return;
     const unconfirmed = result.stops.filter((s) => s.itemIndex === i && pointPlace[s.point]?.wish !== "yes");
     if (unconfirmed.length === 0) return;
     if (found[i].wishStatus === "unconfirmed") {
@@ -469,6 +495,14 @@ export async function planWalk(city: CityData, req: PlanRequest, options: PlanOp
             allowedPerStopMinutes: result.optionalAllowanceMinutes ?? 0,
           },
     /** Streets on this walk the app may ask about (unknown lighting, surface or sidewalks), and how to ask. */
+    /** When the app should ask for a new route during the walk. */
+    reroute: {
+      offRouteMeters: PARAMS.offRouteMeters.value,
+      offRouteSeconds: PARAMS.offRouteSeconds.value,
+      offRouteWalkedMeters: PARAMS.offRouteWalkedMeters.value,
+      gapSeconds: PARAMS.rerouteGapSeconds.value,
+      reachedMeters: PARAMS.stopReachedMeters.value,
+    },
     questions: { rules: questionRules(), streets: chooseQuestions(streetQuestions(graph, paths, city.streetChances)) },
   };
 }

@@ -1,6 +1,6 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import type { PlanResponse } from '../api/types';
+import type { Item, PlanResponse, StreetPreference } from '../api/types';
 import { CoverageBar } from '../components/CoverageBar';
 import { GoogleCredit, OsmCredit } from '../components/Credits';
 import { MapSplit } from '../components/MapSplit';
@@ -9,6 +9,7 @@ import { QuestionPopup } from '../components/QuestionPopup';
 import { RouteMap } from '../components/RouteMap';
 import { openSettings } from '../location';
 import { useOsmAccount } from '../osm/useOsmAccount';
+import { useReroute, type RerouteStatus } from '../walk/useReroute';
 import { useStreetQuestions, type WalkStatus } from '../osm/useStreetQuestions';
 import { StopChanger } from '../components/StopChanger';
 import { Button, Card, ErrorBox, Notices, SectionTitle } from '../components/ui';
@@ -19,9 +20,13 @@ export function ResultScreen(props: {
   plan: PlanResponse;
   onEdit: () => void;
   onNew: () => void;
-  /** The same request with other places. */
-  onOtherPlaces: () => void;
-  onChangeStop: (stopIndex: number, placeId: string) => void;
+  items: Item[];
+  street: StreetPreference[];
+  /** A new route during the walk. */
+  onRerouted: (plan: PlanResponse) => void;
+  /** The same request with other places; null after a new route, whose start is somewhere on the way. */
+  onOtherPlaces: (() => void) | null;
+  onChangeStop: ((stopIndex: number, placeId: string) => void) | null;
   loading: boolean;
   error: string | null;
 }) {
@@ -29,12 +34,16 @@ export function ResultScreen(props: {
   const t = plan.totals;
   const over = t.budgetMinutes !== null && !t.withinBudget;
   const osm = useOsmAccount();
+  const [walking, setWalking] = useState(false);
+  const reroute = useReroute({ plan, items: props.items, street: props.street, walking, onPlan: props.onRerouted });
   const walk = useStreetQuestions({
+    onPosition: reroute.onPosition,
     // Questions only for users logged in to OpenStreetMap.
     questions: osm.session ? plan.questions : undefined,
     session: osm.session,
     onLoginExpired: osm.logout,
   });
+  useEffect(() => setWalking(walk.walking), [walk.walking]);
 
   return (
     <View style={{ flex: 1 }}>
@@ -51,6 +60,8 @@ export function ResultScreen(props: {
               loading={walk.status.kind === 'sending'}
             />
             <WalkStatusLine status={walk.status} canAsk={walk.canAsk} answered={walk.answeredCount} onRetry={walk.retry} />
+            {walk.walking ? <RerouteLine status={reroute.status} onUse={reroute.use} /> : null}
+            {reroute.reached.length > 0 ? <Text style={styles.wish}>✓ Reached: {reroute.reached.join(', ')}</Text> : null}
           </Card>
 
           {osm.config?.enabled ? (
@@ -101,12 +112,12 @@ export function ResultScreen(props: {
                 {s.address ? <Text style={styles.muted}>{s.address}</Text> : null}
                 {s.source !== 'osm' ? <GoogleCredit /> : null}
                 {/* Not during a walk: a new plan would start from the beginning again. */}
-                {!walk.walking ? (
+                {!walk.walking && props.onChangeStop ? (
                   <StopChanger
                     key={s.placeId}
                     stop={s}
                     disabled={props.loading}
-                    onPick={(a) => props.onChangeStop(i, a.placeId)}
+                    onPick={(a) => props.onChangeStop?.(i, a.placeId)}
                   />
                 ) : null}
               </View>
@@ -120,7 +131,7 @@ export function ResultScreen(props: {
             </View>
           </View>
 
-          {!walk.walking && plan.stops.some((s) => s.placeId) ? (
+          {!walk.walking && props.onOtherPlaces && plan.stops.some((s) => s.placeId) ? (
             <Button
               title="Try other places"
               kind="secondary"
@@ -171,6 +182,33 @@ export function ResultScreen(props: {
   );
 }
 
+/** What happens with the route when the user leaves it. */
+function RerouteLine(props: { status: RerouteStatus; onUse: (plan: PlanResponse) => void }) {
+  const { status } = props;
+  switch (status.kind) {
+    case 'none':
+      return null;
+    case 'working':
+      return <Text style={styles.muted}>You left the route. Finding a new one…</Text>;
+    case 'done':
+      return <Text style={styles.wish}>New route from where you were.</Text>;
+    case 'failed':
+      return <Text style={styles.note}>You left the route, and no new one could be found: {status.message} The old route stays; trying again soon.</Text>;
+    case 'choose': {
+      const { keepAll, next, lost } = status;
+      return (
+        <View>
+          <Text style={styles.note}>You left the route, and from here there is no time for everything.</Text>
+          <Button title={`Skip ${lost.join(', ')}`} kind="secondary" small onPress={() => props.onUse(next)} style={styles.choice} />
+          {keepAll ? (
+            <Button title={`Keep all stops (${minutes(keepAll.totals.totalMinutes)} from here)`} kind="secondary" small onPress={() => props.onUse(keepAll)} style={styles.choice} />
+          ) : null}
+        </View>
+      );
+    }
+  }
+}
+
 function WalkStatusLine(props: { status: WalkStatus; canAsk: boolean; answered: number; onRetry: () => void }) {
   const { status } = props;
   let text: string | null = null;
@@ -213,6 +251,7 @@ const styles = StyleSheet.create({
   totalLine: { fontSize: 16, color: colors.text },
   total: { fontSize: 18, fontWeight: '700', color: colors.text },
   budget: { marginTop: space.xs, color: colors.good },
+  choice: { marginTop: space.sm, alignSelf: 'flex-start' },
   note: { marginTop: space.xs, color: colors.warn },
   muted: { color: colors.muted, fontSize: 13, marginTop: 2 },
   wish: { color: colors.good, fontSize: 13, fontWeight: '600', marginTop: 2 },

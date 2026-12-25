@@ -5,7 +5,7 @@
  */
 import { PARAMS } from "../params.js";
 import { streetProperty } from "../routing/streetProperties.js";
-import type { Choices } from "../places/candidates.js";
+import type { Choices, GivenPlace } from "../places/candidates.js";
 import type { Item, OsmKind, StreetPreference } from "../types.js";
 import { UserError, type LocationInput, type PlanRequest } from "./planWalk.js";
 
@@ -92,6 +92,25 @@ function streetPreference(v: unknown): StreetPreference {
   return { property: prop.id, label: prop.label, mode: v.mode };
 }
 
+function givenPlace(v: unknown): GivenPlace {
+  if (!isObject(v)) throw new UserError("A place is not valid.");
+  const max = PARAMS.maxRequestChars.value;
+  const at = location({ lat: v.lat, lng: v.lng }, "A place") as { lat: number; lng: number };
+  if (v.source !== "google" && v.source !== "osm" && v.source !== "both") throw new UserError("A place has no valid source.");
+  const number = (x: unknown) => (typeof x === "number" && Number.isFinite(x) ? x : null);
+  return {
+    itemId: text(v.itemId, "places: itemId", max),
+    placeId: text(v.placeId, "places: placeId", max),
+    name: text(v.name, "places: name", max),
+    lat: at.lat,
+    lng: at.lng,
+    source: v.source,
+    rating: number(v.rating),
+    ratingCount: number(v.ratingCount),
+    address: v.address == null ? null : text(v.address, "places: address", max),
+  };
+}
+
 /** Place ids are only compared with the ones found for this request, never searched. */
 function choices(avoid: unknown, choose: unknown): Choices | undefined {
   if (avoid == null && choose == null) return undefined;
@@ -117,5 +136,6 @@ export function parsePlanRequest(body: unknown): PlanRequest {
     items: list(body.items, "items", PARAMS.maxItemsPerRequest.value).map(planItem),
     street: list(body.street ?? [], "street", 20).map(streetPreference),
     choices: choices(body.avoid, body.choose),
+    places: body.places == null ? undefined : list(body.places, "places", 100).map(givenPlace),
   };
 }
