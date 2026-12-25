@@ -4,13 +4,8 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import * as api from './src/api/client';
 import type { HealthResponse, Item, PlanResponse, StreetPreference } from './src/api/types';
-import {
-  EMPTY_FORM,
-  formBudget,
-  formOrigin,
-  PlanForm,
-  PlanInputScreen,
-} from './src/screens/PlanInputScreen';
+import { EMPTY_FORM, formBudget, formOrigin, type PlanForm } from './src/form';
+import { PlanInputScreen } from './src/screens/PlanInputScreen';
 import { ReviewScreen } from './src/screens/ReviewScreen';
 import { ResultScreen } from './src/screens/ResultScreen';
 import { colors } from './src/theme';

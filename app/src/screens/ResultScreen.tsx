@@ -2,6 +2,7 @@ import React from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { PlanResponse } from '../api/types';
 import { CoverageBar } from '../components/CoverageBar';
+import { GoogleCredit, OsmCredit } from '../components/Credits';
 import { OsmLoginCard } from '../components/OsmLoginCard';
 import { QuestionPopup } from '../components/QuestionPopup';
 import { RouteMap } from '../components/RouteMap';
@@ -29,6 +30,7 @@ export function ResultScreen(props: { plan: PlanResponse; onEdit: () => void; on
       <View style={styles.map}>
         <RouteMap plan={plan} showUser={walk.walking} highlight={walk.active?.street.segments} />
       </View>
+      <OsmCredit />
 
       <ScrollView style={styles.panel} contentContainerStyle={styles.panelContent}>
         <Card>
@@ -66,7 +68,11 @@ export function ResultScreen(props: { plan: PlanResponse; onEdit: () => void; on
         <SectionTitle>Route</SectionTitle>
         <View style={styles.stopRow}>
           <View style={[styles.dot, { backgroundColor: colors.origin }]} />
-          <Text style={styles.stopName}>Start: {plan.origin.name}</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.stopName}>Start: {plan.origin.name}</Text>
+            {/* A typed start or end is looked up with Google; the phone's own position is not. */}
+            {plan.origin.name !== 'My location' ? <GoogleCredit /> : null}
+          </View>
         </View>
         {plan.stops.map((s, i) => (
           <View key={`${s.itemId}-${i}`} style={styles.stopRow}>
@@ -83,12 +89,16 @@ export function ResultScreen(props: { plan: PlanResponse; onEdit: () => void; on
               </Text>
               {s.wishConfirmed ? <Text style={styles.wish}>✓ {s.wishConfirmed}</Text> : null}
               {s.address ? <Text style={styles.muted}>{s.address}</Text> : null}
+              {s.source !== 'osm' ? <GoogleCredit /> : null}
             </View>
           </View>
         ))}
         <View style={styles.stopRow}>
           <View style={[styles.dot, { backgroundColor: colors.destination }]} />
-          <Text style={styles.stopName}>End: {plan.destination.name}</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.stopName}>End: {plan.destination.name}</Text>
+            <GoogleCredit />
+          </View>
         </View>
 
         {plan.coverage.length > 0 ? (
@@ -119,7 +129,12 @@ export function ResultScreen(props: { plan: PlanResponse; onEdit: () => void; on
       </ScrollView>
 
       {walk.active && plan.questions ? (
-        <QuestionPopup question={walk.active} seconds={plan.questions.rules.showSeconds} onAnswer={walk.answer} />
+        <QuestionPopup
+          question={walk.active}
+          seconds={plan.questions.rules.showSeconds}
+          uploads={osm.config?.enabled === true && osm.config.upload}
+          onAnswer={walk.answer}
+        />
       ) : null}
     </View>
   );

@@ -4,7 +4,7 @@ Expo (SDK 58) app for the walking-itinerary project. It runs in **Expo Go** on a
 
 The flow:
 1. Enter the origin, destination, an optional time budget and a sentence. The app calls `POST /api/understand`.
-2. Review the cards. You can change required/optional, pace and stay, remove items, and switch street preferences between prefer and require. The app then calls `POST /api/plan`.
+2. Review the cards. You can change required/optional and the stay, remove items, and switch street preferences between prefer and require. The app then calls `POST /api/plan`.
 3. See the result on a map with a summary.
 
 The API contract is in `../docs/api.md`. Types are in `src/api/types.ts` and the client is in `src/api/client.ts`.
@@ -48,5 +48,6 @@ The sample data is a Cluj-Napoca walk from the station to Parcul Central: a muse
 
 ```
 npx tsc --noEmit
+npm test                          # the form logic (Node 22.6 or newer)
 npx expo export --platform ios   # bundles the JS; delete dist/ afterwards
 ```

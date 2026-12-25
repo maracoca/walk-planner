@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -9,59 +9,39 @@ import {
   View,
 } from 'react-native';
 import { currentPosition, ensureLocation, openSettings } from '../location';
-import type { PlaceInput } from '../api/types';
 import { MOCK } from '../api/client';
 import { Button, ErrorBox } from '../components/ui';
+import { formBudget, MAX_PLACE_CHARS, MAX_REQUEST_CHARS, withLocation, type PlanForm } from '../form';
 import { colors, radius, space } from '../theme';
-
-export interface PlanForm {
-  origin: string;
-  originCoords: { lat: number; lng: number } | null;
-  destination: string;
-  budget: string;
-  request: string;
-}
-
-export const EMPTY_FORM: PlanForm = {
-  origin: '',
-  originCoords: null,
-  destination: '',
-  budget: '',
-  request: '',
-};
-
-export function formOrigin(f: PlanForm): PlaceInput {
-  return f.originCoords
-    ? { lat: f.originCoords.lat, lng: f.originCoords.lng, label: 'My location' }
-    : { text: f.origin.trim() };
-}
-
-/** Returns null for an empty field, NaN for an invalid one. */
-export function formBudget(f: PlanForm): number | null {
-  const t = f.budget.trim();
-  if (!t) return null;
-  const n = Number(t);
-  return Number.isInteger(n) && n > 0 ? n : NaN;
-}
 
 export function PlanInputScreen(props: {
   city: string | null;
   form: PlanForm;
-  onChange: (f: PlanForm) => void;
+  /** Changes the form as it is now, which may be newer than the `form` a slow action started from. */
+  onChange: (change: (now: PlanForm) => PlanForm) => void;
   onNext: () => void;
   loading: boolean;
   error: string | null;
 }) {
   const { form, onChange } = props;
-  const set = (patch: Partial<PlanForm>) => onChange({ ...form, ...patch });
+  const set = (patch: Partial<PlanForm>) => onChange((now) => ({ ...now, ...patch }));
   const [locating, setLocating] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
   const [needsSettings, setNeedsSettings] = useState(false);
+  /** False once the user went on to the next screen: a location that arrives later must not change the request. */
+  const shown = useRef(true);
+  useEffect(() => {
+    shown.current = true;
+    return () => {
+      shown.current = false;
+    };
+  }, []);
 
   async function useMyLocation() {
     setLocalError(null);
     setNeedsSettings(false);
     setLocating(true);
+    const originBefore = form.origin;
     try {
       const problem = await ensureLocation();
       if (problem) {
@@ -70,7 +50,8 @@ export function PlanInputScreen(props: {
         return;
       }
       const pos = await currentPosition();
-      set({ originCoords: { lat: pos.coords.latitude, lng: pos.coords.longitude }, origin: '' });
+      if (!shown.current) return;
+      onChange((now) => withLocation(now, originBefore, { lat: pos.coords.latitude, lng: pos.coords.longitude }));
     } catch (e) {
       setLocalError(`Could not get your location${e instanceof Error ? `: ${e.message}` : '.'} Type a starting point instead.`);
     } finally {
@@ -107,6 +88,7 @@ export function PlanInputScreen(props: {
             style={styles.input}
             value={form.origin}
             onChangeText={(origin) => set({ origin })}
+            maxLength={MAX_PLACE_CHARS}
             placeholder="e.g. Gara Cluj-Napoca"
             placeholderTextColor={colors.muted}
             returnKeyType="next"
@@ -128,6 +110,7 @@ export function PlanInputScreen(props: {
           style={styles.input}
           value={form.destination}
           onChangeText={(destination) => set({ destination })}
+          maxLength={MAX_PLACE_CHARS}
           placeholder="e.g. Parcul Central"
           placeholderTextColor={colors.muted}
           returnKeyType="next"
@@ -148,6 +131,7 @@ export function PlanInputScreen(props: {
           style={[styles.input, styles.multiline]}
           value={form.request}
           onChangeText={(request) => set({ request })}
+          maxLength={MAX_REQUEST_CHARS}
           placeholder="Visit a museum, then grab a quick coffee, and sit on a bench if there's one along the way. Well-lit streets please."
           placeholderTextColor={colors.muted}
           multiline

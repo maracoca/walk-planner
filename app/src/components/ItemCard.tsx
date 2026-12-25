@@ -5,6 +5,8 @@ import { colors, space } from '../theme';
 import { Button, Card } from './ui';
 
 const STAY_STEP = 5;
+/** Longest stay the server accepts (server/src/params.ts, maxBudgetMinutes). */
+const MAX_STAY = 600;
 
 function matchedKinds(item: Item): string {
   const parts: string[] = [];
@@ -78,7 +80,8 @@ export function ItemCard(props: {
             kind="secondary"
             small
             accessibilityLabel="5 minutes more"
-            onPress={() => set({ stayMinutes: item.stayMinutes + STAY_STEP, stayFixed: true })}
+            disabled={item.stayMinutes >= MAX_STAY}
+            onPress={() => set({ stayMinutes: Math.min(MAX_STAY, item.stayMinutes + STAY_STEP), stayFixed: true })}
           />
         </View>
       </View>

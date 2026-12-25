@@ -87,7 +87,7 @@ export function RouteMap({
           key={`stop-${s.itemId}-${i}`}
           coordinate={{ latitude: s.lat, longitude: s.lng }}
           title={`${i + 1}. ${s.name}`}
-          description={s.label}
+          description={s.source === 'osm' ? s.label : `${s.label} · Google Maps`}
           anchor={{ x: 0.5, y: 0.5 }}
         >
           <View style={styles.badge}>

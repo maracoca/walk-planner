@@ -11,6 +11,8 @@ import { colors, radius, space } from '../theme';
 export function QuestionPopup(props: {
   question: ActiveQuestion;
   seconds: number;
+  /** False in a dry run: answers stay in the app. */
+  uploads: boolean;
   onAnswer: (value: AnswerValue | null) => void;
 }) {
   const { question, seconds, onAnswer } = props;
@@ -64,7 +66,7 @@ export function QuestionPopup(props: {
         <View style={styles.grip} />
         <Text style={styles.title}>{question.text}</Text>
         <Text style={styles.sub}>
-          {street} · your answer goes to OpenStreetMap
+          {street} · {props.uploads ? 'your answer goes to OpenStreetMap' : 'your answer is kept in this app only'}
         </Text>
         <View style={styles.row}>
           {question.options.map((o) => (

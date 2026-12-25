@@ -32,7 +32,7 @@ export function OsmLoginCard(props: {
   if (session) {
     return (
       <Card>
-        <Text style={styles.title}>Street lighting questions: on</Text>
+        <Text style={styles.title}>Street questions: on</Text>
         <Text style={styles.text}>
           Logged in to OpenStreetMap{testServer ? ' (test server)' : ''} as {session.user}.
           {config.upload ? '' : ' Answers are not uploaded yet (dry run).'}
@@ -75,10 +75,13 @@ export function OsmLoginCard(props: {
 
   return (
     <Card>
-      <Text style={styles.title}>Help map street lighting</Text>
+      <Text style={styles.title}>Help complete the street map</Text>
       <Text style={styles.text}>
         Log in to OpenStreetMap{testServer ? ' (test server)' : ''} once. During the walk the app will sometimes ask
-        whether a street is lit; your answers are added to the map in your name.
+        about the street you are on: is it lit, is it paved, does it have a sidewalk?{' '}
+        {config.upload
+          ? 'Your answers are added to OpenStreetMap, where everyone can see them, under your OpenStreetMap name.'
+          : 'For now your answers are kept in this app and not uploaded (dry run).'}
       </Text>
       {step === 'start' ? (
         <View style={styles.row}>
