@@ -78,3 +78,47 @@ test("the opening-hours check ends even when the stay is not a number", () => {
   const hours = { periods: [{ open: { day: 1, hour: 9, minute: 0 }, close: { day: 1, hour: 10, minute: 0 } }], utcOffsetMinutes: 0 };
   assert.equal(canFit(start, hours, start, end, 60, NaN, 0), "closed");
 });
+
+const cafe = { amenity: "cafe" };
+/** Cafes at growing distances past the middle point, so the nearest is always the first choice. */
+const cafes = ["A", "B", "C"].map((id, i) => ({ ...at(id, cafe), lat: 46.5 + 500 / 111_195 + i * 0.0002 }));
+const coffee = { origin: start, destination: end, budgetMinutes: 60, items: [item("coffee", cafe)], street: [] };
+
+test("asking for other places gives others, and the old one only when nothing else fits", async () => {
+  const c = city(cafes);
+  const names = async (avoid: string[]) => {
+    const r = await planWalk(c, { ...coffee, choices: { avoid, choose: [] } }, { alternatives: true });
+    return { names: r.stops.map((s) => s.name), notices: r.notices };
+  };
+  const first = (await names([])).names[0];
+  const second = (await names([first])).names[0];
+  assert.notEqual(second, first);
+  const third = (await names([first, second])).names[0];
+  assert.deepEqual([first, second, third].sort(), ["A", "B", "C"]);
+  const again = await names([first, second, third]);
+  assert.equal(again.names.length, 1, "the stop is not lost");
+  assert.match(again.notices[0], /no other place fits/);
+});
+
+test("a stop can be changed for one of its alternatives; the other stops keep their places", async () => {
+  const c = city([...cafes, at("Bank", bank)]);
+  const req = { ...coffee, items: [item("coffee", cafe), item("bank", bank)] };
+  const r = await planWalk(c, req, { alternatives: true });
+  const stop = r.stops.find((s) => s.itemId === "coffee")!;
+  assert.equal(stop.alternatives!.length, 2);
+  assert.ok(!stop.alternatives!.some((a) => a.placeId === stop.placeId));
+  assert.deepEqual(r.stops.find((s) => s.itemId === "bank")!.alternatives, [], "there is only one bank");
+  const pick = stop.alternatives![1];
+  const changed = await planWalk(c, { ...req, choices: { avoid: [pick.placeId], choose: [{ itemId: "coffee", placeId: pick.placeId }, { itemId: "bank", placeId: "Bank" }] } });
+  assert.deepEqual(changed.stops.map((s) => s.name).sort(), ["Bank", pick.name].sort());
+  assert.deepEqual(changed.notices, [], "a picked place wins over avoid");
+});
+
+test("places that do not fit the time are not offered", async () => {
+  const far = { ...at("Far", cafe), lat: 46.5 + 1000 / 111_195 };
+  const r = await planWalk(city([cafes[0], far]), { ...coffee, items: [item("coffee", cafe, { stayMinutes: 5 })], budgetMinutes: 17.2 }, { alternatives: true });
+  for (const a of r.stops[0].alternatives!) {
+    const again = await planWalk(city([cafes[0], far]), { ...coffee, items: [item("coffee", cafe, { stayMinutes: 5 })], budgetMinutes: 17.2, choices: { avoid: [], choose: [{ itemId: "coffee", placeId: a.placeId }] } });
+    assert.deepEqual(again.stops.map((s) => s.name), [a.name]);
+  }
+});

@@ -5,6 +5,7 @@
  */
 import { PARAMS } from "../params.js";
 import { streetProperty } from "../routing/streetProperties.js";
+import type { Choices } from "../places/candidates.js";
 import type { Item, OsmKind, StreetPreference } from "../types.js";
 import { UserError, type LocationInput, type PlanRequest } from "./planWalk.js";
 
@@ -91,6 +92,19 @@ function streetPreference(v: unknown): StreetPreference {
   return { property: prop.id, label: prop.label, mode: v.mode };
 }
 
+/** Place ids are only compared with the ones found for this request, never searched. */
+function choices(avoid: unknown, choose: unknown): Choices | undefined {
+  if (avoid == null && choose == null) return undefined;
+  const id = (v: unknown, what: string) => text(v, what, 300);
+  return {
+    avoid: list(avoid ?? [], "avoid", 200).map((v) => id(v, "avoid")),
+    choose: list(choose ?? [], "choose", 100).map((v) => {
+      if (!isObject(v)) throw new UserError("choose is not valid.");
+      return { itemId: id(v.itemId, "choose: itemId"), placeId: id(v.placeId, "choose: placeId") };
+    }),
+  };
+}
+
 export function parsePlanRequest(body: unknown): PlanRequest {
   if (!isObject(body)) throw new UserError("The request is not valid.");
   const budget = body.budgetMinutes;
@@ -102,5 +116,6 @@ export function parsePlanRequest(body: unknown): PlanRequest {
     departAt: body.departAt == null ? undefined : text(body.departAt, "departAt", 100),
     items: list(body.items, "items", PARAMS.maxItemsPerRequest.value).map(planItem),
     street: list(body.street ?? [], "street", 20).map(streetPreference),
+    choices: choices(body.avoid, body.choose),
   };
 }

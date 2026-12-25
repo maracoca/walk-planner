@@ -65,7 +65,7 @@ app.post("/api/understand", async (req, res) => {
 app.post("/api/plan", async (req, res) => {
   const request = parsePlanRequest(req.body);
   const t = Date.now();
-  const result = await planWalk(city, request);
+  const result = await planWalk(city, request, { alternatives: true });
   console.log(`  planned ${result.stops.length} stop(s), ${result.totals.totalMinutes} min, ${result.skipped.length} skipped (${Date.now() - t} ms)`);
   res.json(result);
 });

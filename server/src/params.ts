@@ -119,6 +119,9 @@ export const PARAMS = {
     "assumed",
     "An optional stop ('if there's one along the way', 'if there's time') may add at most this share of the time left after the plan with only the required stops (without a time budget: of that plan's walk). 30 minutes left: 6 minutes. About the size of detours measured elsewhere: drivers' refuelling detours of about 5.6 minutes on 27.6-minute trips (Kuby, Kelley & Schoenemann 2013, Transportation Research Part D 25), walking routes 12-25 % longer than the shortest (Quercia et al. 2014; Malleson et al. 2018; Ge et al. 2023). Those are shares of the trip, not of spare time, so the value is an assumption. Varied in the evaluation (E42).",
   ),
+  avoidedCandidates: p(3, "cost-limit", "When the user asks for other places, this many of the places already shown stay available per item, for when nothing else fits."),
+  avoidPenaltyMinutes: p(10_000, "assumed", "A place the user asked to replace counts as this much worse: more than any walk, so it is used only when the stop would be lost without it."),
+
   ratingPriorMean: p(
     4.35,
     "sourced",

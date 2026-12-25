@@ -10,11 +10,21 @@ import { RouteMap } from '../components/RouteMap';
 import { openSettings } from '../location';
 import { useOsmAccount } from '../osm/useOsmAccount';
 import { useStreetQuestions, type WalkStatus } from '../osm/useStreetQuestions';
-import { Button, Card, Notices, SectionTitle } from '../components/ui';
+import { StopChanger } from '../components/StopChanger';
+import { Button, Card, ErrorBox, Notices, SectionTitle } from '../components/ui';
 import { minutes, sentAnswers, skippedSentence } from '../format';
 import { colors, radius, space } from '../theme';
 
-export function ResultScreen(props: { plan: PlanResponse; onEdit: () => void; onNew: () => void }) {
+export function ResultScreen(props: {
+  plan: PlanResponse;
+  onEdit: () => void;
+  onNew: () => void;
+  /** The same request with other places. */
+  onOtherPlaces: () => void;
+  onChangeStop: (stopIndex: number, placeId: string) => void;
+  loading: boolean;
+  error: string | null;
+}) {
   const { plan } = props;
   const t = plan.totals;
   const over = t.budgetMinutes !== null && !t.withinBudget;
@@ -90,6 +100,15 @@ export function ResultScreen(props: { plan: PlanResponse; onEdit: () => void; on
                 {s.wishConfirmed ? <Text style={styles.wish}>✓ {s.wishConfirmed}</Text> : null}
                 {s.address ? <Text style={styles.muted}>{s.address}</Text> : null}
                 {s.source !== 'osm' ? <GoogleCredit /> : null}
+                {/* Not during a walk: a new plan would start from the beginning again. */}
+                {!walk.walking ? (
+                  <StopChanger
+                    key={s.placeId}
+                    stop={s}
+                    disabled={props.loading}
+                    onPick={(a) => props.onChangeStop(i, a.placeId)}
+                  />
+                ) : null}
               </View>
             </View>
           ))}
@@ -100,6 +119,17 @@ export function ResultScreen(props: { plan: PlanResponse; onEdit: () => void; on
               <GoogleCredit />
             </View>
           </View>
+
+          {!walk.walking && plan.stops.some((s) => s.placeId) ? (
+            <Button
+              title="Try other places"
+              kind="secondary"
+              onPress={props.onOtherPlaces}
+              loading={props.loading}
+              style={{ marginTop: space.md, marginBottom: space.md }}
+            />
+          ) : null}
+          <ErrorBox message={props.error} />
 
           {plan.coverage.length > 0 ? (
             <>

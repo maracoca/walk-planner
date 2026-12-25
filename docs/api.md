@@ -53,13 +53,21 @@ Request:
   "budgetMinutes": 90,                                  // or null
   "departAt": "2026-11-14T15:00:00+02:00",              // optional, default now
   "items": [ /* items from /api/understand, possibly edited */ ],
-  "street": [ /* street preferences, possibly edited */ ]
+  "street": [ /* street preferences, possibly edited */ ],
+  "avoid": ["osm:n123"],                                // optional: places to replace when anything else fits
+  "choose": [ { "itemId": "i1", "placeId": "osm:n456" } ]  // optional: places the user picked for an item
 }
 ```
+
+**A second plan for the same request.** "Other places": send the same request with the `departAt` of the first answer and
+the `placeId` of every stop shown so far in `avoid`. Changing one stop: send the picked alternative and the places of all
+other stops in `choose`. A picked place wins over `avoid`. An avoided place comes back only when its stop would be lost
+without it, and `notices` says so. No new searches are made: the places come from the first answer's searches (saved).
 
 Response:
 ```jsonc
 {
+  "departAt": "2026-11-14T13:00:00.000Z",
   "origin": { "name": "Gara Cluj-Napoca", "lat": 46.78, "lng": 23.58 },
   "destination": { "name": "Parcul Central", "lat": 46.77, "lng": 23.57 },
   "stops": [
@@ -71,6 +79,10 @@ Response:
       "ratingCount": 1303,                 // number of Google reviews behind it, or null
       "address": "Piața Unirii 30",       // or null
       "wishConfirmed": "modern",          // the item's wish when this place was confirmed to fit it, else null
+      "placeId": "google:ChIJ…",
+      "alternatives": [                   // other places that fit here with the other stops kept, nearest first
+        { "placeId": "osm:n456", "name": "Muzeul Etnografic", "source": "osm", "rating": null, "ratingCount": null, "address": null, "extraMinutes": 3 }
+      ],
       "stayMinutes": 52,
       "arriveMinute": 14                   // minutes after departure
     }

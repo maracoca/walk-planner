@@ -83,6 +83,10 @@ export interface PlanRequest {
   departAt?: string;
   items: Item[];
   street: StreetPreference[];
+  /** Places (ids) to replace when anything else fits. */
+  avoid?: string[];
+  /** Places the user picked for an item. */
+  choose?: { itemId: string; placeId: string }[];
 }
 
 export interface NamedPoint {
@@ -91,7 +95,21 @@ export interface NamedPoint {
   lng: number;
 }
 
+/** Another place that fits in a stop's stead when the other stops stay. */
+export interface Alternative {
+  placeId: string;
+  name: string;
+  source: PlaceSource;
+  rating: number | null;
+  ratingCount: number | null;
+  address: string | null;
+  extraMinutes: number;
+}
+
 export interface Stop {
+  /** Missing in mock plans, like alternatives. */
+  placeId?: string;
+  alternatives?: Alternative[];
   itemId: string;
   label: string;
   name: string;
@@ -144,6 +162,7 @@ export interface Skipped {
 }
 
 export interface PlanResponse {
+  departAt?: string;
   origin: NamedPoint;
   destination: NamedPoint;
   stops: Stop[];

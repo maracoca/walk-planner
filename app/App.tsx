@@ -3,9 +3,10 @@ import { StyleSheet } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import * as api from './src/api/client';
-import type { HealthResponse, Item, PlanResponse, StreetPreference } from './src/api/types';
+import type { HealthResponse, Item, PlanRequest, PlanResponse, StreetPreference } from './src/api/types';
 import { EMPTY_FORM, formBudget, formOrigin, type PlanForm } from './src/form';
 import { PlanInputScreen } from './src/screens/PlanInputScreen';
+import { otherPlaces, withStop } from './src/replan';
 import { ReviewScreen } from './src/screens/ReviewScreen';
 import { ResultScreen } from './src/screens/ResultScreen';
 import { colors } from './src/theme';
@@ -23,6 +24,8 @@ export default function App() {
   const [street, setStreet] = useState<StreetPreference[]>([]);
   const [notices, setNotices] = useState<string[]>([]);
   const [plan, setPlan] = useState<PlanResponse | null>(null);
+  /** The request behind `plan`, for asking for other places or changing one stop. */
+  const [planned, setPlanned] = useState<PlanRequest | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [server, setServer] = useState<HealthResponse | null>(null);
@@ -61,18 +64,13 @@ export default function App() {
     }
   }
 
-  async function runPlan() {
+  async function runPlan(request: PlanRequest) {
     setError(null);
     setLoading(true);
     try {
-      const res = await api.plan({
-        origin: formOrigin(form),
-        destination: { text: form.destination.trim() },
-        budgetMinutes: formBudget(form),
-        items,
-        street,
-      });
+      const res = await api.plan(request);
       setPlan(res);
+      setPlanned(request);
       setScreen('result');
     } catch (e) {
       setError(errorText(e));
@@ -80,6 +78,15 @@ export default function App() {
       setLoading(false);
     }
   }
+
+  const planFromForm = () =>
+    runPlan({
+      origin: formOrigin(form),
+      destination: { text: form.destination.trim() },
+      budgetMinutes: formBudget(form),
+      items,
+      street,
+    });
 
   function go(next: Screen) {
     setError(null);
@@ -115,13 +122,21 @@ export default function App() {
             onItemsChange={setItems}
             onStreetChange={setStreet}
             onBack={() => go('input')}
-            onPlan={runPlan}
+            onPlan={planFromForm}
             loading={loading}
             error={error}
           />
         )}
-        {screen === 'result' && plan && (
-          <ResultScreen plan={plan} onEdit={() => go('review')} onNew={newPlan} />
+        {screen === 'result' && plan && planned && (
+          <ResultScreen
+            plan={plan}
+            onEdit={() => go('review')}
+            onNew={newPlan}
+            onOtherPlaces={() => runPlan(otherPlaces(planned, plan))}
+            onChangeStop={(i, placeId) => runPlan(withStop(planned, plan, i, placeId))}
+            loading={loading}
+            error={error}
+          />
         )}
       </SafeAreaView>
     </SafeAreaProvider>

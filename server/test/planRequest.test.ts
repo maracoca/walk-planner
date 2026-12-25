@@ -65,3 +65,10 @@ test("start, end, budget and street wishes are checked", () => {
   refused(body({ street: [{ property: "shady", mode: "prefer" }] }), /Unknown street preference/);
   refused(body({ street: [{ property: "lit", mode: "maybe" }] }), /mode/);
 });
+
+test("the choices for a second plan are optional and checked", () => {
+  assert.equal(parsePlanRequest(body()).choices, undefined);
+  assert.deepEqual(parsePlanRequest(body({ avoid: ["osm:n1"] })).choices, { avoid: ["osm:n1"], choose: [] });
+  refused(body({ avoid: "osm:n1" }), /avoid must be a list/);
+  refused(body({ choose: [{ itemId: "i1" }] }), /placeId/);
+});

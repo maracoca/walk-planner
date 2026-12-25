@@ -225,6 +225,33 @@ export function choosePool(all: Candidate[], detourOf: (p: Point) => number, rat
   return [...picked];
 }
 
+/** What the user said about a plan they already saw. */
+export interface Choices {
+  /** Places to replace if anything else fits ("other places"), by candidate id. */
+  avoid: string[];
+  /** The places the user wants for an item, by candidate id. */
+  choose: Array<{ itemId: string; placeId: string }>;
+}
+
+export const NO_CHOICES: Choices = { avoid: [], choose: [] };
+
+/** A merged place can come back as its OSM half alone, so both ids count. */
+export const isPlace = (c: Candidate, id: string): boolean => c.id === id || c.osm?.id === id;
+
+/**
+ * The shortlist, when the user asked for other places or picked some: new places first, then the picked ones, then the
+ * nearest avoided ones, which the planner uses only when nothing else fits.
+ */
+export function poolWithChoices(all: Candidate[], detourOf: (p: Point) => number, ratingMean: number, itemId: string, choices: Choices): Candidate[] {
+  const avoided = (c: Candidate) => choices.avoid.some((id) => isPlace(c, id));
+  const picked = (c: Candidate) => choices.choose.some((x) => x.itemId === itemId && isPlace(c, x.placeId));
+  const pool = new Set(choosePool(all.filter((c) => !avoided(c)), detourOf, ratingMean));
+  for (const c of all) if (picked(c)) pool.add(c);
+  const old = all.filter((c) => avoided(c) && !pool.has(c)).sort((a, b) => detourOf(a) - detourOf(b));
+  for (const c of old.slice(0, PARAMS.avoidedCandidates.value)) pool.add(c);
+  return [...pool];
+}
+
 export async function findCandidates(
   city: CityData,
   items: Item[],
@@ -232,6 +259,7 @@ export async function findCandidates(
   dest: Point,
   budgetMinutes: number | null,
   startMs: number,
+  choices: Choices = NO_CHOICES,
 ): Promise<ItemCandidates[]> {
   const limit = reachLimitMeters(origin, dest, budgetMinutes);
   const box = areaBox(origin, dest, limit);
@@ -330,7 +358,7 @@ export async function findCandidates(
 
       // Ratings are compared within this kind of place: a 3.9 supermarket is average for a supermarket.
       const ratingMean = kindRatingMean(fitting.map((c) => c.rating), city.config.ratingMean);
-      if (!hasWish || fitting.length === 0) return { candidates: choosePool(fitting, detour, ratingMean), cityCount, wishStatus: "none" as const, dropped, ratingMean };
+      if (!hasWish || fitting.length === 0) return { candidates: poolWithChoices(fitting, detour, ratingMean, item.id, choices), cityCount, wishStatus: "none" as const, dropped, ratingMean };
 
       // Check the places closest to the route against the wish.
       const nearest = [...fitting].sort((a, b) => detour(a) - detour(b)).slice(0, PARAMS.wishCheckMaxCandidates.value);
@@ -340,7 +368,7 @@ export async function findCandidates(
       const possible = nearest.filter((c) => c.wish !== "no");
       if (possible.length === 0) return { candidates: [], cityCount, wishStatus: "no_match" as const, dropped, ratingMean };
       const wishStatus = possible.some((c) => c.wish === "yes") ? ("confirmed" as const) : ("unconfirmed" as const);
-      return { candidates: choosePool(possible, detour, ratingMean), cityCount, wishStatus, dropped, ratingMean };
+      return { candidates: poolWithChoices(possible, detour, ratingMean, item.id, choices), cityCount, wishStatus, dropped, ratingMean };
     }),
   );
 }

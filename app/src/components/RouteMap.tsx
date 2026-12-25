@@ -1,4 +1,4 @@
-import React, { useMemo, useRef } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import MapView, { LatLng, Marker, Polyline } from 'react-native-maps';
 import type { PlanResponse } from '../api/types';
@@ -40,6 +40,11 @@ export function RouteMap({
       latitudeDelta: Math.max(0.005, (maxLat - minLat) * 1.4),
       longitudeDelta: Math.max(0.005, (maxLng - minLng) * 1.4),
     };
+  }, [allCoords]);
+
+  // A changed plan: show the whole new route.
+  useEffect(() => {
+    mapRef.current?.fitToCoordinates(allCoords, { edgePadding: { top: 40, right: 40, bottom: 40, left: 40 }, animated: true });
   }, [allCoords]);
 
   return (

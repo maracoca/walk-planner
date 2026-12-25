@@ -6,7 +6,7 @@
  */
 import type { CityData } from "../data/cityTypes.js";
 import { PARAMS, metersPerMinute } from "../params.js";
-import { findCandidates, samePlace, type Candidate } from "../places/candidates.js";
+import { findCandidates, isPlace, NO_CHOICES, samePlace, type Candidate, type Choices } from "../places/candidates.js";
 import { findLocation, openFor } from "../places/google.js";
 import {
   costModel,
@@ -40,6 +40,8 @@ export interface PlanRequest {
   departAt?: string;
   items: Item[];
   street: StreetPreference[];
+  /** For a second plan: places to replace, and places the user picked (see Stop.alternatives in docs/api.md). */
+  choices?: Choices;
 }
 
 export class UserError extends Error {}
@@ -109,6 +111,8 @@ export interface PlanOptions {
    *            (good streets shorter, bad ones longer) while the budget uses the real minutes of those routes.
    */
   streetMode?: "separate" | "joint";
+  /** Work out, for every stop, the other places that would fit in its stead (for the app; not needed by evaluations). */
+  alternatives?: boolean;
 }
 
 /**
@@ -153,7 +157,8 @@ export async function preparePlan(city: CityData, req: PlanRequest, options: Pla
   const { prefs: street, relaxed } = relaxUntilConnected(city.graph, req.street, so.node, sd.node);
   req = { ...req, street };
 
-  const found = await findCandidates(city, req.items, origin, dest, budget, startMs);
+  const found = await findCandidates(city, req.items, origin, dest, budget, startMs, req.choices);
+  const choices = req.choices ?? NO_CHOICES;
 
   // Points: 0 = start, 1 = end, then reachable candidates.
   const snaps: Snapped[] = [so, sd];
@@ -163,7 +168,12 @@ export async function preparePlan(city: CityData, req: PlanRequest, options: Pla
   const places: Array<{ point: number; seen: Candidate[] }> = [];
   const planCands: PlanCandidate[][] = found.map((f, i) => {
     const list: PlanCandidate[] = [];
-    for (const c of f.candidates) {
+    // Picked places for every stop of this item: nothing else is considered.
+    const picks = choices.choose.filter((x) => x.itemId === req.items[i].id);
+    const picked = f.candidates.filter((c) => picks.some((x) => isPlace(c, x.placeId)));
+    const onlyPicked = picked.length > 0 && picked.length >= req.items[i].count;
+    for (const c of onlyPicked ? picked : f.candidates) {
+      const wanted = picked.includes(c) ? 1 : choices.avoid.some((id) => isPlace(c, id)) ? -1 : 0;
       const s = snap(city, c);
       if (!s) continue;
       snaps.push(s);
@@ -176,7 +186,7 @@ export async function preparePlan(city: CityData, req: PlanRequest, options: Pla
         point,
         place: place.point,
         rating: adjustedRating(c.rating, c.ratingCount, f.ratingMean),
-        bonusMinutes: c.wish === "yes" ? PARAMS.wishConfirmedBonusMinutes.value : 0,
+        bonusMinutes: (c.wish === "yes" ? PARAMS.wishConfirmedBonusMinutes.value : 0) + wanted * PARAMS.avoidPenaltyMinutes.value,
         isOpen: c.hours ? (arrive, stay) => openFor(c.hours!, startMs, arrive, stay) : undefined,
       });
     }
@@ -261,6 +271,28 @@ export async function preparePlan(city: CityData, req: PlanRequest, options: Pla
   return { budget, startMs, origin, dest, so, sd, found, snaps, pointPlace, unreachableItems, hard, prefModel, input, street, relaxed, preferenceEased };
 }
 
+/**
+ * For each stop, the other shortlisted places of its item that fit when every other stop keeps its place (the order may
+ * change), with the walking they add. Uses the same rules as the plan itself, so a place offered here can be planned.
+ */
+function alternativesFor(input: PlanInput, result: PlanResult): Array<Array<{ point: number; extraMinutes: number }>> {
+  const kept = result.stops.map((s) => input.candidates[s.itemIndex][s.candidateIndex]);
+  const used = new Set(kept.map((c) => c.place ?? c.point));
+  const items = input.items.map((it, i) => ({ ...it, count: result.stops.filter((s) => s.itemIndex === i).length }));
+  return result.stops.map((stop, k) => {
+    const out: Array<{ point: number; extraMinutes: number }> = [];
+    for (const other of input.candidates[stop.itemIndex]) {
+      if (used.has(other.place ?? other.point)) continue;
+      const candidates = input.items.map((_, i) =>
+        result.stops.flatMap((s, j) => (s.itemIndex === i ? [{ ...(j === k ? other : kept[j]), bonusMinutes: 0 }] : [])),
+      );
+      const r = plan({ ...input, items, candidates, minutesPerStar: result.minutesPerStar });
+      if (r.stops.length === result.stops.length) out.push({ point: other.point, extraMinutes: Math.round(r.walkMinutes - result.walkMinutes) });
+    }
+    return out.sort((a, b) => a.extraMinutes - b.extraMinutes);
+  });
+}
+
 export async function planWalk(city: CityData, req: PlanRequest, options: PlanOptions = {}) {
   const { budget, startMs, origin, dest, so, sd, found, snaps, pointPlace, unreachableItems, hard, prefModel, input, street, relaxed, preferenceEased } = await preparePlan(city, req, options);
   req = { ...req, street };
@@ -313,6 +345,7 @@ export async function planWalk(city: CityData, req: PlanRequest, options: PlanOp
   }
   const staysShortened = result.stops.some((s) => s.stayMinutes < req.items[s.itemIndex].stayMinutes);
 
+  const others = options.alternatives ? alternativesFor(input, result) : null;
   let clock = 0;
   const stops = result.stops.map((s, k) => {
     clock += minutesFor(legs[k].meters);
@@ -339,6 +372,15 @@ export async function planWalk(city: CityData, req: PlanRequest, options: PlanOp
       openWholeStay: c.hours ? openFor(c.hours, startMs, clock, s.stayMinutes) : null,
       /** Where the opening hours come from; null = unknown. */
       hoursSource: c.hoursSource,
+      ...(others && {
+        /** For a second plan (choices). */
+        placeId: c.id,
+        /** Other places that fit here, nearest first. */
+        alternatives: others[k].map(({ point, extraMinutes }) => {
+          const o = pointPlace[point]!;
+          return { placeId: o.id, name: o.name, source: o.source, rating: o.rating, ratingCount: o.ratingCount, address: o.address, extraMinutes };
+        }),
+      }),
     };
     clock += s.stayMinutes;
     return stop;
@@ -376,6 +418,9 @@ export async function planWalk(city: CityData, req: PlanRequest, options: PlanOp
     const these = relaxed.length > 1 ? "these are wishes" : "this is a wish";
     notices.push(`No walk to the end keeps to ${names} all the way, so ${these} here, not a must: the route keeps to ${relaxed.length > 1 ? "them" : "it"} where it can.`);
   }
+  const avoid = req.choices?.avoid ?? [];
+  const again = result.stops.map((s) => pointPlace[s.point]!).filter((c) => avoid.some((id) => isPlace(c, id)) && !req.choices!.choose.some((x) => isPlace(c, x.placeId)));
+  if (again.length > 0) notices.push(`Still in the plan, because no other place fits: ${again.map((c) => c.name).join(", ")}.`);
   if (preferenceEased) notices.push("Your street wishes are followed less closely on this walk: otherwise a stop you asked for would not fit in your time.");
   req.items.forEach((item, i) => {
     if (!item.details.trim()) return;
@@ -393,6 +438,8 @@ export async function planWalk(city: CityData, req: PlanRequest, options: PlanOp
 
   const cov: Coverage[] = coverage(graph, req.street, paths);
   return {
+    /** Send it back with choices, so the second plan is for the same moment. */
+    departAt: new Date(startMs).toISOString(),
     origin,
     destination: dest,
     stops,
