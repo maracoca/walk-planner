@@ -33,14 +33,32 @@ interface RawPreset {
   matchScore?: number;
 }
 
+/**
+ * Hidden presets whose current one the schema does not name, or names several for (see currentPreset): what they mean
+ * on a city's map. Found with the lost-places report (src/data/lostPlaces.ts).
+ */
+const CURRENT: Record<string, string> = {
+  "amenity/bus_station": "public_transport/station_bus",
+  "amenity/coworking_space": "office/coworking",
+  "amenity/nursing_home": "amenity/social_facility/nursing_home",
+  "amenity/recycling": "amenity/recycling_container",
+  "craft/tailor": "shop/tailor",
+  "highway/bus_stop": "public_transport/platform/bus_point",
+  "office/travel_agent": "shop/travel_agency",
+  // A stop that does not say for what: a bus stop, unless it is tagged as a rail platform (handled in current).
+  "public_transport/platform_point": "public_transport/platform/bus_point",
+  "railway/station": "public_transport/station_train",
+};
+
 export class PresetMatcher {
+  private all = new Map<string, Preset>();
   /** Presets indexed by one of their tag keys: every candidate must have that key. */
   private byKey = new Map<string, Preset[]>();
   /** Presets with a key wildcard such as "addr:*", checked against every element. */
   private prefixPresets: Preset[] = [];
 
   constructor(raw: Record<string, RawPreset>) {
-    const all = new Map<string, Preset>();
+    const all = this.all;
     for (const [id, r] of Object.entries(raw)) {
       const tags = r.tags ?? {};
       const keys = Object.keys(tags);
@@ -70,6 +88,16 @@ export class PresetMatcher {
     for (const preset of all.values()) {
       if (!preset.searchable) preset.current = currentPreset(preset, raw, all);
     }
+  }
+
+  /** The kind of place people can search for, for an element that matched `preset`; undefined when there is none. */
+  current(preset: Preset, tags: Record<string, string>): Preset | undefined {
+    if (preset.searchable) return preset;
+    if (preset.id === "railway/station" && (tags.station === "subway" || tags.station === "light_rail")) {
+      return this.all.get(`public_transport/station_${tags.station}`);
+    }
+    if (preset.id === "public_transport/platform_point" && tags.railway !== undefined) return this.all.get("public_transport/platform/tram_point");
+    return preset.current ?? this.all.get(CURRENT[preset.id] ?? "");
   }
 
   static fromSchema(): PresetMatcher {

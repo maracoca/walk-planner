@@ -16,6 +16,7 @@
     "eval:variants": "tsx src/eval/runVariants.ts",
     "eval:search-area": "tsx src/eval/compareSearchArea.ts",
     "eval:numbers": "tsx src/eval/numbersCheck.ts",
+    "check:places": "tsx src/data/checkPlaces.ts",
     "export:streets": "tsx src/data/exportStreets.ts",
     "check:street-model": "tsx src/model/checkStreetModel.ts",
     "report:street-tags": "tsx src/data/streetTagReport.ts",

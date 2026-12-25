@@ -5,7 +5,7 @@
  *
  * One streaming pass over the .osm.pbf (sorted nodes -> ways -> relations):
  * nodes inside the bbox are remembered, ways become walking edges and/or
- * places, relations are only counted. Output goes to data/cities/<id>/
+ * places, multipolygon relations become places at the middle of their outline. Output goes to data/cities/<id>/
  * in the format described in cityStore.ts.
  */
 import { createWriteStream, existsSync } from "node:fs";
@@ -20,6 +20,7 @@ import { CityMeta, FORMAT_VERSION, GRAPH_ARRAYS, StoredPlace, cityDir } from "./
 import { haversineMeters } from "./geo.js";
 import { isWalkable } from "./walkable.js";
 import { Geometry, Preset, PresetMatcher } from "./presetMatcher.js";
+import { LostPlaces } from "./lostPlaces.js";
 import { STREET_TAG_KEYS } from "../routing/streetProperties.js";
 
 const SERVER_DIR = fileURLToPath(new URL("../../", import.meta.url));
@@ -110,31 +111,34 @@ async function build(id: string) {
   const places: StoredPlace[] = [];
   const rejected = new Map<string, number>();
   const rejectedPresets = new Map<string, number>();
-  const waysInBBox = new Set<number>();
-  let relationsSkipped = 0;
-  const relationsSkippedByKey = new Map<string, number>();
+  /** The middle of every way in the bbox, for the relations made of them. */
+  const wayMiddle = new Map<number, [number, number]>();
+  const lost = new LostPlaces();
 
   const pointGeoms: Geometry[] = ["point", "vertex"];
   const openWayGeoms: Geometry[] = ["line"];
   const closedWayGeoms: Geometry[] = ["line", "area"];
 
   const consider = (osmId: string, tags: Tags, geoms: Geometry[], lat: number, lng: number) => {
-    let preset = matcher.match(tags, geoms);
-    if (!preset) return;
-    if (preset.current) {
-      // Older tagging: store the current tags too, since a request for a kindergarten looks for education=kindergarten.
-      preset = preset.current;
-      tags = { ...tags, ...preset.tags };
+    const matched = matcher.match(tags, geoms);
+    if (!matched) {
+      lost.add(tags, "no kind of place");
+      return;
     }
+    const preset = matcher.current(matched, tags) ?? matched;
+    // Older tagging: store the current tags too, since a request for a kindergarten looks for education=kindergarten.
+    if (preset !== matched) tags = { ...tags, ...preset.tags };
     const why = placeRejection(preset, tags);
     if (why) {
       increment(rejected, why);
       increment(rejectedPresets, `${why}: ${preset.id}`);
+      lost.add(tags, why);
       return;
     }
     places.push({ id: osmId, lat: round7(lat), lng: round7(lng), tags, presetId: preset.id });
   };
 
+  let relations = 0;
   let phase = "";
   let seen = 0;
   for await (const raw of createOSMStream(extract)) {
@@ -155,7 +159,17 @@ async function build(id: string) {
       const refs = item.refs;
       const idx = refs.map((r) => nodeIndex.get(r) ?? -1);
       if (!idx.some((i) => i >= 0)) continue;
-      waysInBBox.add(item.id);
+      const closed = refs.length > 2 && refs[0] === refs[refs.length - 1];
+      // A closed way repeats its first node; count it once in the average.
+      const end = closed ? idx.length - 1 : idx.length;
+      let sLat = 0, sLng = 0, n = 0;
+      for (let i = 0; i < end; i++) {
+        if (idx[i] < 0) continue;
+        sLat += nodeLat[idx[i]];
+        sLng += nodeLng[idx[i]];
+        n++;
+      }
+      wayMiddle.set(item.id, [sLat / n, sLng / n]);
       const tags = item.tags;
       if (!tags) continue;
 
@@ -183,29 +197,18 @@ async function build(id: string) {
         }
       }
 
-      const closed = refs.length > 2 && refs[0] === refs[refs.length - 1];
-      // A closed way repeats its first node; count it once in the average.
-      const end = closed ? idx.length - 1 : idx.length;
-      let sLat = 0, sLng = 0, n = 0;
-      for (let i = 0; i < end; i++) {
-        if (idx[i] < 0) continue;
-        sLat += nodeLat[idx[i]];
-        sLng += nodeLng[idx[i]];
-        n++;
-      }
       consider(`osm:w${item.id}`, tags, closed ? closedWayGeoms : openWayGeoms, sLat / n, sLng / n);
     } else if (item.type === "relation") {
       // Only multipolygons describe a place's area; routes, restrictions etc. are not places.
       if (item.tags?.type !== "multipolygon") continue;
-      const touches = item.members.some((m) =>
-        m.type === "way" ? waysInBBox.has(m.ref) : m.type === "node" ? nodeIndex.has(m.ref) : false,
-      );
-      if (!touches) continue;
-      const preset = matcher.match(item.tags, ["area"]);
-      if (preset && !placeRejection(preset, item.tags)) {
-        relationsSkipped++;
-        increment(relationsSkippedByKey, topKey(preset.id));
-      }
+      // "inner" members are holes (courtyards); an empty role is an outline too.
+      const outline = item.members.flatMap((m) => (m.type === "way" && m.role !== "inner" ? [wayMiddle.get(m.ref)] : []));
+      const inside = outline.filter((p) => p !== undefined);
+      // A forest or lake that only touches the city has its middle elsewhere.
+      if (inside.length === 0 || inside.length < outline.length) continue;
+      const middle = (k: 0 | 1) => inside.reduce((sum, p) => sum + p[k], 0) / inside.length;
+      relations++;
+      consider(`osm:r${item.id}`, item.tags, ["area"], middle(0), middle(1));
     }
   }
   const tParsed = performance.now();
@@ -311,8 +314,8 @@ async function build(id: string) {
     topPresets: Object.fromEntries([...placesByPreset].sort((a, b) => b[1] - a[1]).slice(0, 25)),
     matchedButRejected: Object.fromEntries(rejected),
     topRejectedPresets: Object.fromEntries([...rejectedPresets].sort((a, b) => b[1] - a[1]).slice(0, 25)),
-    relationsSkipped,
-    relationsSkippedByTopKey: Object.fromEntries([...relationsSkippedByKey].sort((a, b) => b[1] - a[1])),
+    relations,
+    lostPlaces: lost.list(),
     parseSeconds: round4((tParsed - t0) / 1000),
   };
 
@@ -350,8 +353,9 @@ async function build(id: string) {
   console.log(`  top presets:`, stats.topPresets);
   console.log(`  rejected matches:`, stats.matchedButRejected);
   console.log(`  top rejected presets:`, stats.topRejectedPresets);
-  console.log(`  relations skipped: ${relationsSkipped}`, stats.relationsSkippedByTopKey);
+  console.log(`  multipolygon relations looked at: ${relations}`);
   for (const f of ["graph.bin", "places.json", "meta.json"]) console.log(`  ${f}: ${await size(f)}`);
+  console.log(`\nNext: npm run check:places -- ${id}   (what was left out, and whether every everyday place can be found)`);
 }
 
 function round6(x: number): number {
