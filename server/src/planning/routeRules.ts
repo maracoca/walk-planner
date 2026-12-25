@@ -2,7 +2,7 @@
  * The rules every planner is judged by, in one place, so the exact planner and
  * the baselines (baselines.ts) are compared fairly:
  *  - each requested stop is a "slot"; a route is an ordered list of (slot, candidate);
- *  - a route is valid when places are distinct, the requested order is kept,
+ *  - a route is valid when places are distinct (also between items: one cafe cannot be both "coffee" and "lunch"), the requested order is kept,
  *    every place is open on arrival (when its hours are known), walking + minimum
  *    stays fit the budget, and every optional stop adds at most
  *    `optionalAllowanceMinutes` of walking (a share of the time left after the required stops), both to the
@@ -59,13 +59,16 @@ export function pointOf(input: PlanInput, slots: Slot[], s: RouteStop): number {
   return input.candidates[slots[s.slot].item][s.cand].point;
 }
 
+/** The real place of a candidate: candidates of different items can stand for the same one. */
+export const placeOf = (c: PlanCandidate): number => c.place ?? c.point;
+
 export function checkRoute(input: PlanInput, slots: Slot[], route: RouteStop[]): RouteCheck {
   const { items, candidates, minutes } = input;
   const budget = input.budgetMinutes ?? Infinity;
   const invalid = (walk = Infinity): RouteCheck => ({ valid: false, walk, time: Infinity, score: [Infinity], detourBroken: [] });
 
   const seenSlots = new Set<number>();
-  const seenPoints = new Set<number>();
+  const seenPlaces = new Set<number>();
   let maxOrder = -Infinity;
   const cost = input.costMinutes ?? minutes;
   let time = 0;
@@ -77,8 +80,9 @@ export function checkRoute(input: PlanInput, slots: Slot[], route: RouteStop[]):
     if (seenSlots.has(s.slot)) return invalid();
     seenSlots.add(s.slot);
     const p = pointOf(input, slots, s);
-    if (seenPoints.has(p)) return invalid();
-    seenPoints.add(p);
+    const place = placeOf(candidates[slot.item][s.cand]);
+    if (seenPlaces.has(place)) return invalid();
+    seenPlaces.add(place);
     if (slot.order != null) {
       if (slot.order < maxOrder) return invalid();
       maxOrder = slot.order;
@@ -181,11 +185,14 @@ export function finishPlan(
   const stayMinutes = stops.reduce((sum, x) => sum + x.stayMinutes, 0);
 
   const missing: PlanResult["missing"] = [];
+  const placeAt = (x: PlannedStop) => placeOf(candidates[x.itemIndex][x.candidateIndex]);
   items.forEach((it, i) => {
     const got = stops.filter((x) => x.itemIndex === i).length;
     if (got >= it.count) return;
+    const usedByOthers = new Set(stops.filter((x) => x.itemIndex !== i).map(placeAt));
     let reason: SkipReason;
     if (candidates[i].length === 0) reason = "no_candidates";
+    else if (candidates[i].every((c) => usedByOthers.has(placeOf(c)))) reason = "already_used";
     else if (candidates[i].every((c) => c.isOpen && !c.isOpen(minutes[0][c.point], it.stay.min))) reason = "closed";
     else if (!it.required && extra.optionalRejectedByDetour.has(i)) reason = "optional_too_far";
     else reason = "over_budget";

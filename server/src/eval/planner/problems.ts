@@ -32,6 +32,8 @@ export interface StoredProblem {
   candidates: Array<
     Array<{
       point: number;
+      /** Which real place it is when several items have it (app-built problems). */
+      place?: number;
       rating: number | null;
       window: [number, number] | null;
       name?: string;
@@ -54,6 +56,7 @@ export function toPlanInput(p: StoredProblem): PlanInput {
     candidates: p.candidates.map((cs) =>
       cs.map((c) => ({
         point: c.point,
+        place: c.place,
         rating: c.rating,
         isOpen: c.hours
           ? (arrive: number, stay: number) => openFor(c.hours as unknown as GooglePlace, p.departMs ?? 0, arrive, stay)

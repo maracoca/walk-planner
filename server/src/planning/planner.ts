@@ -13,7 +13,7 @@
  *  - Total = walking + stays ≤ budget. Stays are counted at their minimum
  *    while choosing; afterwards they are lengthened back towards the preferred
  *    stay as far as the budget allows.
- *  - A place is used once; a place must be open for the whole stay when its
+ *  - A place is used once, also between items; a place must be open for the whole stay when its
  *    hours are known.
  *
  * Search: dynamic programming over (set of filled slots, last place). For each
@@ -28,7 +28,7 @@
  * with more stops than `maxSlots` is planned on its first stops (`truncated`).
  */
 import { PARAMS } from "../params.js";
-import { buildSlots, checkRoute, finishPlan, lexLess, placeValue, type RouteStop } from "./routeRules.js";
+import { buildSlots, checkRoute, finishPlan, lexLess, placeOf, placeValue, type RouteStop } from "./routeRules.js";
 
 export interface PlanItem {
   required: boolean;
@@ -40,6 +40,11 @@ export interface PlanItem {
 export interface PlanCandidate {
   /** Row/column in the matrix. */
   point: number;
+  /**
+   * Which real place this is, when another item has it as a candidate too (each item has its own point for it, with its
+   * own wish and rating value); omitted = only here.
+   */
+  place?: number;
   rating: number | null;
   /** Extra value in walking minutes (a confirmed wish); omitted = 0. */
   bonusMinutes?: number;
@@ -77,7 +82,7 @@ export interface PlannedStop {
   stayMinutes: number;
 }
 
-export type SkipReason = "no_candidates" | "over_budget" | "optional_too_far" | "closed";
+export type SkipReason = "no_candidates" | "already_used" | "over_budget" | "optional_too_far" | "closed";
 
 export interface PlanResult {
   stops: PlannedStop[];
@@ -116,7 +121,12 @@ interface State {
    * chosen, so ways are compared only with ways that share it. -1 otherwise.
    */
   ctx: number;
+  /** The places used so far that other items could use too, one bit each (see sharedPlaces). */
+  shared: number;
 }
+
+/** Bits that fit a JavaScript number's bitwise operators. */
+const MAX_SHARED = 31;
 
 function pathOf(s: State): State[] {
   const out: State[] = [];
@@ -173,7 +183,7 @@ export function plan(given: PlanInput): PlanResult {
   const maxLabels = PARAMS.maxStatesPerStep.value;
   let capped = false;
 
-  const start: State = { mask: 0, point: 0, time: 0, walk: 0, obj: 0, slot: -1, cand: -1, prev: null, ctx: -1 };
+  const start: State = { mask: 0, point: 0, time: 0, walk: 0, obj: 0, slot: -1, cand: -1, prev: null, ctx: -1, shared: 0 };
   const detourCap = input.optionalAllowanceMinutes ?? 0;
   const perStar = input.minutesPerStar ?? 0;
   // Per step ("these stops done, standing here"): every way there that no other way beats on both time and obj.
@@ -182,12 +192,28 @@ export function plan(given: PlanInput): PlanResult {
   const byMask: State[][] = Array.from({ length: 1 << S }, () => []);
   byMask[0].push(start);
 
+  // Places that are candidates of more than one item. A way that already used one is not better than a way that kept it
+  // free for a later stop, so such ways are kept side by side while an open slot could still use the place.
+  const itemsOfPlace = new Map<number, Set<number>>();
+  for (const item of new Set(slots.map((s) => s.item))) {
+    for (const c of candidates[item]) itemsOfPlace.set(placeOf(c), (itemsOfPlace.get(placeOf(c)) ?? new Set()).add(item));
+  }
+  const sharedPlaces = [...itemsOfPlace].filter(([, its]) => its.size > 1).map(([place]) => place);
+  if (sharedPlaces.length > MAX_SHARED) capped = true;
+  const sharedBit = new Map(sharedPlaces.slice(0, MAX_SHARED).map((place, i) => [place, 1 << i]));
+  const sharedOfSlot = slots.map((s) => candidates[s.item].reduce((bits, c) => bits | (sharedBit.get(placeOf(c)) ?? 0), 0));
+  /** Per set of filled slots: the shared places an open slot could still use. */
+  const stillWanted = Array.from({ length: 1 << S }, (_, mask) => sharedOfSlot.reduce((bits, b, s) => (mask & (1 << s) ? bits : bits | b), 0));
+  /** a is at least as good as b for everything that can still follow. */
+  const beats = (a: State, b: State): boolean =>
+    a.ctx === b.ctx && a.time <= b.time + 1e-9 && a.obj <= b.obj + 1e-9 && (a.shared & ~b.shared & stillWanted[a.mask]) === 0;
+
   const add = (next: State): void => {
     const key = `${next.mask}:${next.point}`;
     const list = labels.get(key) ?? [];
-    for (const l of list) if (l.ctx === next.ctx && l.time <= next.time + 1e-9 && l.obj <= next.obj + 1e-9) return;
+    for (const l of list) if (beats(l, next)) return;
     const kept = list.filter((l) => {
-      const beaten = l.ctx === next.ctx && next.time <= l.time + 1e-9 && next.obj <= l.obj + 1e-9;
+      const beaten = beats(next, l);
       if (beaten) l.dead = true;
       return !beaten;
     });
@@ -206,7 +232,7 @@ export function plan(given: PlanInput): PlanResult {
   for (let mask = 0; mask < 1 << S; mask++) {
     for (const st of byMask[mask]) {
       if (st.dead) continue;
-      const used = new Set(pathOf(st).map((x) => x.point));
+      const used = new Set(pathOf(st).map((x) => placeOf(candidates[slots[x.slot].item][x.cand])));
       for (let s = 0; s < S; s++) {
         if (mask & (1 << s)) continue;
         const slot = slots[s];
@@ -224,7 +250,7 @@ export function plan(given: PlanInput): PlanResult {
         }
         const it = items[slot.item];
         candidates[slot.item].forEach((cand, ci) => {
-          if (used.has(cand.point)) return;
+          if (used.has(placeOf(cand))) return;
           const leg = minutes[st.point][cand.point];
           if (!Number.isFinite(leg)) return;
           const arrive = st.time + leg;
@@ -235,7 +261,7 @@ export function plan(given: PlanInput): PlanResult {
           if (st.ctx >= 0 && minutes[st.ctx][st.point] + leg - minutes[st.ctx][cand.point] > detourCap + 1e-9) return;
           const obj = st.obj + cost[st.point][cand.point] - placeValue(cand, perStar);
           const ctx = slot.required ? -1 : st.point;
-          add({ mask: mask | (1 << s), point: cand.point, time, walk: st.walk + leg, obj, slot: s, cand: ci, prev: st, ctx });
+          add({ mask: mask | (1 << s), point: cand.point, time, walk: st.walk + leg, obj, slot: s, cand: ci, prev: st, ctx, shared: st.shared | (sharedBit.get(placeOf(cand)) ?? 0) });
         });
       }
     }

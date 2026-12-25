@@ -40,6 +40,8 @@ export interface Candidate {
   hoursSource: "google" | "osm" | null;
   /** How the place fits the item's wish; null when the item has no wish. */
   wish: WishFit | null;
+  /** The OSM place this is or was merged with, and its own name (null when it has none); null for Google only. */
+  osm: { id: string; name: string | null } | null;
 }
 
 export interface ItemCandidates {
@@ -98,7 +100,8 @@ export function canFit(
   // Minute steps; the last step lands exactly on the latest arrival.
   for (let a = earliest; ; a = Math.min(a + 1, latest)) {
     if (openFor(hours, startMs, a, minStayMinutes)) return "ok";
-    if (a >= latest) return "closed";
+    // Written so that a time that is not a number also ends the loop.
+    if (!(a < latest)) return "closed";
   }
 }
 
@@ -146,6 +149,18 @@ function similarNames(a: string | null, b: string | null): boolean {
   const wa = new Set(x.split(" ")), wb = new Set(y.split(" "));
   const shared = [...wa].filter((w) => wb.has(w)).length;
   return shared / Math.min(wa.size, wb.size) >= 0.5;
+}
+
+/**
+ * Are these the same real place? Two items can find one cafe under different sources: the same OSM or Google id, or a
+ * Google place and an OSM place close together with similar names (the rule that merges them within one item).
+ */
+export function samePlace(a: Candidate, b: Candidate): boolean {
+  if (a.id === b.id || (a.osm && b.osm && a.osm.id === b.osm.id)) return true;
+  const [g, o] = a.google && !a.osm ? [a, b] : [b, a];
+  // Only a place known to one source alone can still be the other's twin.
+  if (!g.google || g.osm || o.google || !o.osm) return false;
+  return haversineMeters(g, o) <= PARAMS.mergeDistanceMeters.value && similarNames(o.osm.name, g.name);
 }
 
 /** The person's search phrase that names this Google type ("cafe" for cafe), or undefined when the type is named differently. */
@@ -279,6 +294,7 @@ export async function findCandidates(
         out.push({
           id: g.id, name: g.name, lat: g.lat, lng: g.lng, rating: g.rating, ratingCount: g.ratingCount, address: g.address,
           source: twin ? "both" : "google", google: g, osmTags: twin?.tags ?? null, wish: null,
+          osm: twin ? { id: twin.id, name: twin.name } : null,
           ...hoursOf(g, twin?.tags),
         });
       }
@@ -286,7 +302,7 @@ export async function findCandidates(
         if (mergedOsm.has(o.id)) continue;
         if (!osmSpecific.has(o.id)) unsureIds.add(o.id);
         const label = o.name ?? item.osm.find((k) => Object.entries(k.tags).every(([kk, v]) => v === "*" || o.tags[kk] === v))?.name ?? item.label;
-        out.push({ id: o.id, name: label, lat: o.lat, lng: o.lng, rating: null, ratingCount: null, address: null, source: "osm", google: null, osmTags: o.tags, wish: null, ...hoursOf(null, o.tags) });
+        out.push({ id: o.id, name: label, lat: o.lat, lng: o.lng, rating: null, ratingCount: null, address: null, source: "osm", google: null, osmTags: o.tags, wish: null, osm: { id: o.id, name: o.name }, ...hoursOf(null, o.tags) });
       }
 
       // Drop places no plan could use, so they do not take shortlist or wish-check places.

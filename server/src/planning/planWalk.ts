@@ -6,7 +6,7 @@
  */
 import type { CityData } from "../data/cityTypes.js";
 import { PARAMS, metersPerMinute } from "../params.js";
-import { findCandidates, type Candidate } from "../places/candidates.js";
+import { findCandidates, samePlace, type Candidate } from "../places/candidates.js";
 import { findLocation, openFor } from "../places/google.js";
 import {
   costModel,
@@ -25,7 +25,7 @@ import {
   type Path,
 } from "../routing/router.js";
 import type { Item, StreetPreference } from "../types.js";
-import { plan, type PlanCandidate, type PlanInput, type SkipReason } from "./planner.js";
+import { plan, type PlanCandidate, type PlanInput, type PlanResult, type SkipReason } from "./planner.js";
 import { minimumStay } from "./stays.js";
 import { adjustedRating } from "../places/rating.js";
 import { questionRules, streetQuestions } from "../osm/streetQuestions.js";
@@ -85,6 +85,8 @@ function skipMessage(reason: SkipReason | "unreachable" | "no_match", label: str
       return `No ${l} found near your route.`;
     case "unreachable":
       return `The ${l} places found cannot be reached on foot using the street map.`;
+    case "already_used":
+      return `The only ${l} found is already a stop for something else.`;
     case "over_budget":
       return `A ${l} does not fit in your time.`;
     case "optional_too_far":
@@ -121,8 +123,9 @@ export const DEFAULT_STREET_MODE: NonNullable<PlanOptions["streetMode"]> = "join
  *  - is at most params.preferenceMaxExtraPercent longer than the shortest walk (the separate mode's rule), and
  *  - fits the time budget, because every plan walks at least that far.
  * Strength 1 (plain length) is the last resort, so a walk that fits without preferences always fits here too.
+ * This only looks at the walk from start to end; preparePlan weakens it further when a required stop would be lost.
  */
-function jointModel(graph: CityData["graph"], prefs: StreetPreference[], hard: CostModel, so: Snapped, sd: Snapped, budget: number | null): CostModel {
+function jointModel(graph: CityData["graph"], prefs: StreetPreference[], hard: CostModel, so: Snapped, sd: Snapped, budget: number | null): { model: CostModel; strength: number } {
   const shortest = shortestTree(graph, hard, so.node, [sd.node]).meters[sd.node];
   const limit = shortest * (1 + PARAMS.preferenceMaxExtraPercent.value / 100);
   const start = PARAMS.jointPreferenceStrength.value;
@@ -131,9 +134,9 @@ function jointModel(graph: CityData["graph"], prefs: StreetPreference[], hard: C
     const m = shortestTree(graph, model, so.node, [sd.node]).meters[sd.node];
     if (!Number.isFinite(m)) continue;
     const fitsBudget = budget == null || minutesFor(m + so.snapMeters + sd.snapMeters) <= budget;
-    if (m <= limit && fitsBudget) return model;
+    if (m <= limit && fitsBudget) return { model, strength: s };
   }
-  return hard;
+  return { model: hard, strength: 1 };
 }
 
 export async function preparePlan(city: CityData, req: PlanRequest, options: PlanOptions = {}) {
@@ -156,6 +159,8 @@ export async function preparePlan(city: CityData, req: PlanRequest, options: Pla
   const snaps: Snapped[] = [so, sd];
   const pointPlace: Array<Candidate | null> = [null, null];
   const unreachableItems = new Set<number>();
+  /** One entry per real place, with its first point: a place found for two items has a point for each. */
+  const places: Array<{ point: number; seen: Candidate[] }> = [];
   const planCands: PlanCandidate[][] = found.map((f, i) => {
     const list: PlanCandidate[] = [];
     for (const c of f.candidates) {
@@ -163,9 +168,13 @@ export async function preparePlan(city: CityData, req: PlanRequest, options: Pla
       if (!s) continue;
       snaps.push(s);
       pointPlace.push(c);
-      const g = c.google;
+      const point = snaps.length - 1;
+      let place = places.find((p) => p.seen.some((x) => samePlace(x, c)));
+      if (place) place.seen.push(c);
+      else places.push((place = { point, seen: [c] }));
       list.push({
-        point: snaps.length - 1,
+        point,
+        place: place.point,
         rating: adjustedRating(c.rating, c.ratingCount, f.ratingMean),
         bonusMinutes: c.wish === "yes" ? PARAMS.wishConfirmedBonusMinutes.value : 0,
         isOpen: c.hours ? (arrive, stay) => openFor(c.hours!, startMs, arrive, stay) : undefined,
@@ -180,35 +189,38 @@ export async function preparePlan(city: CityData, req: PlanRequest, options: Pla
   const soft = hasSoftPreference(req.street);
   const joint = soft && (options.streetMode ?? DEFAULT_STREET_MODE) === "joint";
   // Joint: one preference strength for the whole request; legs later follow the same routes.
-  const prefModel = joint ? jointModel(graph, req.street, hard, so, sd, budget) : null;
+  const start = joint ? jointModel(graph, req.street, hard, so, sd, budget) : null;
   const reserve = soft && !joint ? 1 + PARAMS.preferenceMaxExtraPercent.value / 100 : 1;
   const nodes = snaps.map((s) => s.node);
-  const minutes: number[][] = [];
-  const costMinutes: number[][] = [];
-  snaps.forEach((from, a) => {
-    // Separate: real minutes of the shortest walk allowed by the hard requirements (+ reserve for preferences).
-    // Joint: real minutes and "felt" minutes of the preference-shaped walk.
-    const tree = shortestTree(graph, prefModel ?? hard, from.node, nodes);
-    minutes.push(
-      snaps.map((to, b) => {
-        if (a === b) return 0;
-        const m = tree.meters[to.node];
-        return Number.isFinite(m) ? minutesFor(m * reserve + from.snapMeters + to.snapMeters) : Infinity;
-      }),
-    );
-    if (joint) {
-      costMinutes.push(
+  /** Walking minutes between all points on the routes of this model. */
+  const tables = (model: CostModel): { minutes: number[][]; costMinutes?: number[][] } => {
+    const minutes: number[][] = [];
+    const costMinutes: number[][] = [];
+    snaps.forEach((from, a) => {
+      // Separate: real minutes of the shortest walk allowed by the hard requirements (+ reserve for preferences).
+      // Joint: real minutes and "felt" minutes of the preference-shaped walk.
+      const tree = shortestTree(graph, model, from.node, nodes);
+      minutes.push(
         snaps.map((to, b) => {
           if (a === b) return 0;
-          const c = tree.cost[to.node];
-          return Number.isFinite(c) ? minutesFor(c + from.snapMeters + to.snapMeters) : Infinity;
+          const m = tree.meters[to.node];
+          return Number.isFinite(m) ? minutesFor(m * reserve + from.snapMeters + to.snapMeters) : Infinity;
         }),
       );
-    }
-  });
-  if (!Number.isFinite(minutes[0][1])) throw new UserError("There is no walking connection between the start and the end with these street requirements.");
+      if (joint) {
+        costMinutes.push(
+          snaps.map((to, b) => {
+            if (a === b) return 0;
+            const c = tree.cost[to.node];
+            return Number.isFinite(c) ? minutesFor(c + from.snapMeters + to.snapMeters) : Infinity;
+          }),
+        );
+      }
+    });
+    return joint ? { minutes, costMinutes } : { minutes };
+  };
 
-  const input: PlanInput = {
+  const base = {
     items: req.items.map((it) => ({
       required: it.required,
       order: it.order,
@@ -216,15 +228,41 @@ export async function preparePlan(city: CityData, req: PlanRequest, options: Pla
       stay: { preferred: it.stayMinutes, min: minimumStay(it.stayMinutes, it.stayFixed) },
     })),
     candidates: planCands,
-    minutes,
-    costMinutes: joint ? costMinutes : undefined,
     budgetMinutes: budget,
   };
-  return { budget, startMs, origin, dest, so, sd, found, snaps, pointPlace, unreachableItems, hard, prefModel, input, street, relaxed };
+  let prefModel = start?.model ?? null;
+  let input: PlanInput = { ...base, ...tables(prefModel ?? hard) };
+  if (!Number.isFinite(input.minutes[0][1])) throw new UserError("There is no walking connection between the start and the end with these street requirements.");
+
+  // A wish about streets must not cost a stop the person asked for: when a required stop is lost, see whether plain
+  // walking keeps it, and if so take the strongest preference that keeps as many.
+  let preferenceEased = false;
+  if (start && start.strength < 1) {
+    const requiredStops = (r: PlanResult) => r.stops.filter((s) => base.items[s.itemIndex].required).length;
+    const first = plan(input);
+    if (first.missing.some((m) => base.items[m.itemIndex].required && planCands[m.itemIndex].length > 0)) {
+      const plain: PlanInput = { ...base, ...tables(hard) };
+      const target = requiredStops(plan(plain));
+      if (target > requiredStops(first)) {
+        preferenceEased = true;
+        prefModel = hard;
+        input = plain;
+        for (const s of strengths().filter((x) => x > start.strength && x < 1)) {
+          const model = costModel(graph, req.street, s);
+          const weaker: PlanInput = { ...base, ...tables(model) };
+          if (requiredStops(plan(weaker)) < target) continue;
+          prefModel = model;
+          input = weaker;
+          break;
+        }
+      }
+    }
+  }
+  return { budget, startMs, origin, dest, so, sd, found, snaps, pointPlace, unreachableItems, hard, prefModel, input, street, relaxed, preferenceEased };
 }
 
 export async function planWalk(city: CityData, req: PlanRequest, options: PlanOptions = {}) {
-  const { budget, startMs, origin, dest, so, sd, found, snaps, pointPlace, unreachableItems, hard, prefModel, input, street, relaxed } = await preparePlan(city, req, options);
+  const { budget, startMs, origin, dest, so, sd, found, snaps, pointPlace, unreachableItems, hard, prefModel, input, street, relaxed, preferenceEased } = await preparePlan(city, req, options);
   req = { ...req, street };
   const graph = city.graph;
   const result = plan(input);
@@ -338,6 +376,7 @@ export async function planWalk(city: CityData, req: PlanRequest, options: PlanOp
     const these = relaxed.length > 1 ? "these are wishes" : "this is a wish";
     notices.push(`No walk to the end keeps to ${names} all the way, so ${these} here, not a must: the route keeps to ${relaxed.length > 1 ? "them" : "it"} where it can.`);
   }
+  if (preferenceEased) notices.push("Your street wishes are followed less closely on this walk: otherwise a stop you asked for would not fit in your time.");
   req.items.forEach((item, i) => {
     if (!item.details.trim()) return;
     const unconfirmed = result.stops.filter((s) => s.itemIndex === i && pointPlace[s.point]?.wish !== "yes");

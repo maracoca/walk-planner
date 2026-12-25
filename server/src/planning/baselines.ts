@@ -9,7 +9,7 @@
  *   localSearch       cheapest insertion, then improve by small changes until none helps
  */
 import { prepareInput, type PlanInput, type PlanResult } from "./planner.js";
-import { buildSlots, checkRoute, finishPlan, lexLess, pointOf, type RouteStop, type Slot } from "./routeRules.js";
+import { buildSlots, checkRoute, finishPlan, lexLess, placeOf, pointOf, type RouteStop, type Slot } from "./routeRules.js";
 
 interface Ctx {
   input: PlanInput;
@@ -79,21 +79,21 @@ export function bruteForce(input: PlanInput): PlanResult {
   const ctx = context(input);
   let best: { route: RouteStop[]; score: number[] } = { route: [], score: score(ctx, []).score };
   const route: RouteStop[] = [];
-  const usedPoints = new Set<number>();
+  const usedPlaces = new Set<number>();
 
   const visit = () => {
     const check = score(ctx, route);
     if (check.valid && lexLess(check.score, best.score)) best = { route: [...route], score: check.score };
     ctx.slots.forEach((slot, s) => {
       if (route.some((r) => r.slot === s) || !copyReady(ctx, route, s)) return;
-      input.candidates[slot.item].forEach((_, c) => {
-        const p = pointOf(input, ctx.slots, { slot: s, cand: c });
-        if (usedPoints.has(p)) return;
+      input.candidates[slot.item].forEach((cand, c) => {
+        const place = placeOf(cand);
+        if (usedPlaces.has(place)) return;
         route.push({ slot: s, cand: c });
-        usedPoints.add(p);
+        usedPlaces.add(place);
         if (prefixCanGrow(ctx, route)) visit();
         route.pop();
-        usedPoints.delete(p);
+        usedPlaces.delete(place);
       });
     });
   };

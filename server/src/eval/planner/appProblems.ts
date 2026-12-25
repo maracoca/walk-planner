@@ -142,6 +142,7 @@ export async function appProblems(
         const gp = place.google;
         return {
           point: c.point,
+          place: c.place,
           rating: c.rating,
           window: null,
           name: place.name,

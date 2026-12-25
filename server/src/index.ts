@@ -2,7 +2,8 @@ import "dotenv/config";
 import express, { type NextFunction, type Request, type Response } from "express";
 import { loadCity } from "./data/cityStore.js";
 import { PARAMS } from "./params.js";
-import { planWalk, UserError, type PlanRequest } from "./planning/planWalk.js";
+import { parsePlanRequest, placeText } from "./planning/planRequest.js";
+import { planWalk, UserError } from "./planning/planWalk.js";
 import { STREET_PROPERTIES } from "./routing/streetProperties.js";
 import { understand } from "./understand/understand.js";
 import { indexes } from "./understand/vocabulary.js";
@@ -56,23 +57,15 @@ app.post("/api/understand", async (req, res) => {
   const text = typeof req.body?.request === "string" ? req.body.request.trim() : "";
   if (!text) throw new UserError("request is required");
   if (text.length > PARAMS.maxRequestChars.value) throw new UserError(`request must be at most ${PARAMS.maxRequestChars.value} characters`);
-  const name = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
-  res.json(await understand(text, { origin: name(req.body?.origin), destination: name(req.body?.destination) }));
+  const origin = placeText(req.body?.origin, "The start") ?? null;
+  const destination = placeText(req.body?.destination, "The end") ?? null;
+  res.json(await understand(text, { origin, destination }));
 });
 
 app.post("/api/plan", async (req, res) => {
-  const body = req.body as Partial<PlanRequest>;
-  if (!body?.origin || !body.destination) throw new UserError("origin and destination are required");
-  if (!Array.isArray(body.items) || !Array.isArray(body.street ?? [])) throw new UserError("items must be a list");
+  const request = parsePlanRequest(req.body);
   const t = Date.now();
-  const result = await planWalk(city, {
-    origin: body.origin,
-    destination: body.destination,
-    budgetMinutes: typeof body.budgetMinutes === "number" ? body.budgetMinutes : null,
-    departAt: body.departAt,
-    items: body.items,
-    street: body.street ?? [],
-  });
+  const result = await planWalk(city, request);
   console.log(`  planned ${result.stops.length} stop(s), ${result.totals.totalMinutes} min, ${result.skipped.length} skipped (${Date.now() - t} ms)`);
   res.json(result);
 });

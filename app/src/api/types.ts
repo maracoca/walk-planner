@@ -5,6 +5,8 @@ export type StreetMode = 'prefer' | 'require';
 export type PlaceSource = 'google' | 'osm' | 'both';
 export type SkipReason =
   | 'no_candidates'
+  | 'no_match'
+  | 'already_used'
   | 'unreachable'
   | 'over_budget'
   | 'optional_too_far'

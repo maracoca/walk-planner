@@ -101,14 +101,15 @@ Response:
 }
 ```
 
-`reason` is one of: `no_candidates`, `no_match` (places found, but none fits the item's wish/details), `unreachable`, `over_budget`, `optional_too_far`, `closed`.
+`reason` is one of: `no_candidates`, `no_match` (places found, but none fits the item's wish/details), `already_used` (the only places found are already stops for other items), `unreachable`, `over_budget`, `optional_too_far`, `closed`.
 
 Notes:
 - `pace` is informational (it was used to compute the first `stayMinutes`); the planner uses `stayMinutes` and `stayFixed`. `order` and `count` are used as sent.
 - `budgetMinutes: null` means no time limit; then `withinBudget` is `true`.
 - Stays shortened to fit are reported only by `totals.staysShortened` (no notice).
-- `/api/plan` answers 200 even when items are skipped (they are in `skipped`). It answers 400 when the start or end cannot be found or is outside the city's map.
-- `stops` are in visiting order and `legs[k]` leads to `stops[k]` (the last leg to the end). A place appears at most once.
+- `/api/plan` answers 200 even when items are skipped (they are in `skipped`). It answers 400 when the start or end cannot be found or is outside the city's map, and when a field is missing, has the wrong type or is over a limit: at most 12 items, 5 kinds of place per item in each of `osm`, `googleTypes` and `search`, `stayMinutes` 0-600, 200 characters for a start or end text (`params.ts`; `/api/understand` has the same text limit).
+- When following a "prefer" street wish would cost a required stop, the wish is followed less closely and `notices` says so.
+- `stops` are in visiting order and `legs[k]` leads to `stops[k]` (the last leg to the end). A place appears at most once, also when two items could use it.
 
 ## OpenStreetMap street questions
 

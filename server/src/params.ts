@@ -189,6 +189,9 @@ export const PARAMS = {
   maxCountPerItem: p(5, "cost-limit", "Most stops for one item ('five museums')."),
   maxBudgetMinutes: p(600, "cost-limit", "Longest time budget accepted."),
   maxRequestChars: p(500, "cost-limit", "Longest request text accepted."),
+  maxPlaceTextChars: p(200, "cost-limit", "Longest start or end text accepted; it is sent to the LLM and to Google."),
+  maxItemsPerRequest: p(12, "cost-limit", "Most items accepted in one plan request. The evaluation requests have at most 4, and only maxSlots stops are planned."),
+  maxKindsPerItem: p(5, "cost-limit", "Most kinds of place (OSM, Google, search words) accepted per item; understanding gives at most 3. Every Google type is a paid search, so one plan needs at most maxItemsPerRequest x this many."),
 } satisfies Record<string, Param>;
 
 export const metersPerMinute = (): number => (PARAMS.walkingSpeedKmh.value * 1000) / 60;
