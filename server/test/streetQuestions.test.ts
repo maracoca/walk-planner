@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { buildStreetGraph } from "../src/data/cityStore.js";
 import { haversineMeters } from "../src/data/geo.js";
 import type { StreetGraph } from "../src/data/cityTypes.js";
-import { answerTag, streetQuestions, unknownProperties } from "../src/osm/streetQuestions.js";
+import { answerTag, chooseQuestions, streetQuestions, type StreetQuestion, unknownProperties } from "../src/osm/streetQuestions.js";
 import { applyAnswer } from "../src/osm/answerStore.js";
 import { changesetXml, uploadAnswers, wayXml, type OsmConfig, type StreetAnswer } from "../src/osm/osmClient.js";
 import type { Path } from "../src/routing/router.js";
@@ -55,6 +55,21 @@ test("with the street model, the least sure street and property come first", () 
   const onlyOne = streetQuestions(lineGraph(), [walk], { chance: (w, q) => (w === 33 && q === "lit" ? 0.99 : null) });
   assert.deepEqual(onlyOne.map((q) => q.wayId), [33, 11], "streets with a chance before streets without");
   assert.equal(onlyOne[1].chances, undefined);
+});
+
+test("the few questions go to the least sure streets, one per street name, far enough apart", () => {
+  const q = (wayId: number, atMeters: number, name: string | null = null): StreetQuestion => ({ wayId, atMeters, name, properties: ["lit"], meters: 100, segments: [] });
+  // Least sure first, as streetQuestions returns them.
+  const list = [q(1, 0), q(2, 900), q(3, 800), q(4, 350, "Strada A"), q(5, 1300, "Strada A"), q(6, 1700, "Strada B"), q(7, 2500)];
+  assert.deepEqual(chooseQuestions(list).map((x) => x.wayId), [1, 2, 4], "way 3 is too close to way 2");
+  assert.deepEqual(chooseQuestions(list.slice(3)).map((x) => x.wayId), [4, 6, 7], "Strada A once");
+  assert.deepEqual(chooseQuestions([]), []);
+});
+
+test("each street knows how far along the walk it starts", () => {
+  const at = Object.fromEntries(streetQuestions(lineGraph(), [walk]).map((x) => [x.wayId, x.atMeters]));
+  assert.equal(at[11], 0);
+  assert.ok(Math.abs(at[33] - 300) < 3);
 });
 
 test("no questions when the city was built without way ids", () => {

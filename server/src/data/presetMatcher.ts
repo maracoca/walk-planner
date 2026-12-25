@@ -18,9 +18,15 @@ export interface Preset {
   generic: boolean;
   /** iD's score for a full match: matchScore per exact tag, half of it per "*" tag. */
   score: number;
+  /**
+   * Set when this is only the older way to tag another preset (amenity=kindergarten for education=kindergarten): the
+   * preset people can search for. See currentPreset.
+   */
+  current?: Preset;
 }
 
 interface RawPreset {
+  addTags?: Record<string, string>;
   tags?: Record<string, string>;
   geometry?: Geometry[];
   searchable?: boolean;
@@ -34,6 +40,7 @@ export class PresetMatcher {
   private prefixPresets: Preset[] = [];
 
   constructor(raw: Record<string, RawPreset>) {
+    const all = new Map<string, Preset>();
     for (const [id, r] of Object.entries(raw)) {
       const tags = r.tags ?? {};
       const keys = Object.keys(tags);
@@ -50,6 +57,7 @@ export class PresetMatcher {
         generic: Object.values(tags).every((v) => v === "*"),
         score: Object.values(tags).reduce((sum, v) => sum + (v === "*" ? matchScore / 2 : matchScore), 0),
       };
+      all.set(id, preset);
       const plainKey = keys.find((k) => !k.endsWith("*"));
       if (plainKey === undefined) {
         this.prefixPresets.push(preset);
@@ -58,6 +66,9 @@ export class PresetMatcher {
         if (!list) this.byKey.set(plainKey, (list = []));
         list.push(preset);
       }
+    }
+    for (const preset of all.values()) {
+      if (!preset.searchable) preset.current = currentPreset(preset, raw, all);
     }
   }
 
@@ -87,6 +98,18 @@ export class PresetMatcher {
     for (const p of this.prefixPresets) consider(p);
     return best;
   }
+}
+
+/**
+ * The searchable preset an unsearchable one is the older tagging of. The schema moved schools, kindergartens and
+ * universities to education=*, keeps the amenity=* presets hidden, and lists the old tag among the tags the new preset
+ * adds. Most of the map still has only the old tag. Undefined when several presets list it (highway=bus_stop can be a
+ * bus, tram or trolleybus stop).
+ */
+function currentPreset(old: Preset, raw: Record<string, RawPreset>, all: Map<string, Preset>): Preset | undefined {
+  const has = (tags: Record<string, string> | undefined) => !!tags && Object.entries(old.tags).every(([k, v]) => tags[k] === v);
+  const found = [...all.values()].filter((p) => p.searchable && has(raw[p.id].addTags) && !has(p.tags));
+  return found.length === 1 ? found[0] : undefined;
 }
 
 function presetTagsMatch(presetTags: Record<string, string>, tags: Record<string, string>): boolean {

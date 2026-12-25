@@ -3,6 +3,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { PlanResponse } from '../api/types';
 import { CoverageBar } from '../components/CoverageBar';
 import { GoogleCredit, OsmCredit } from '../components/Credits';
+import { MapSplit } from '../components/MapSplit';
 import { OsmLoginCard } from '../components/OsmLoginCard';
 import { QuestionPopup } from '../components/QuestionPopup';
 import { RouteMap } from '../components/RouteMap';
@@ -10,7 +11,7 @@ import { openSettings } from '../location';
 import { useOsmAccount } from '../osm/useOsmAccount';
 import { useStreetQuestions, type WalkStatus } from '../osm/useStreetQuestions';
 import { Button, Card, Notices, SectionTitle } from '../components/ui';
-import { minutes, skippedSentence } from '../format';
+import { minutes, sentAnswers, skippedSentence } from '../format';
 import { colors, radius, space } from '../theme';
 
 export function ResultScreen(props: { plan: PlanResponse; onEdit: () => void; onNew: () => void }) {
@@ -21,112 +22,112 @@ export function ResultScreen(props: { plan: PlanResponse; onEdit: () => void; on
   const walk = useStreetQuestions({
     // Questions only for users logged in to OpenStreetMap.
     questions: osm.session ? plan.questions : undefined,
-    token: osm.session?.token ?? null,
+    session: osm.session,
     onLoginExpired: osm.logout,
   });
 
   return (
     <View style={{ flex: 1 }}>
-      <View style={styles.map}>
-        <RouteMap plan={plan} showUser={walk.walking} highlight={walk.active?.street.segments} />
-      </View>
-      <OsmCredit />
+      <MapSplit
+        map={<RouteMap plan={plan} showUser={walk.walking} highlight={walk.active?.street.segments} />}
+        credit={<OsmCredit />}
+      >
+        <ScrollView style={styles.panel} contentContainerStyle={styles.panelContent}>
+          <Card>
+            <Button
+              title={walk.walking ? 'End walk' : 'Start walk'}
+              kind={walk.walking ? 'secondary' : 'primary'}
+              onPress={walk.walking ? walk.stop : walk.start}
+              loading={walk.status.kind === 'sending'}
+            />
+            <WalkStatusLine status={walk.status} canAsk={walk.canAsk} answered={walk.answeredCount} onRetry={walk.retry} />
+          </Card>
 
-      <ScrollView style={styles.panel} contentContainerStyle={styles.panelContent}>
-        <Card>
-          <Button
-            title={walk.walking ? 'End walk' : 'Start walk'}
-            kind={walk.walking ? 'secondary' : 'primary'}
-            onPress={walk.walking ? walk.stop : walk.start}
-            loading={walk.status.kind === 'sending'}
-          />
-          <WalkStatusLine status={walk.status} canAsk={walk.canAsk} answered={walk.answeredCount} onRetry={walk.retry} />
-        </Card>
-
-        {osm.config?.enabled ? (
-          <OsmLoginCard config={osm.config} session={osm.session} onLogin={osm.login} onLogout={osm.logout} />
-        ) : null}
-
-        <Card style={over ? styles.overCard : undefined}>
-          <Text style={styles.totalLine}>
-            {minutes(t.walkMinutes)} walking + {minutes(t.stayMinutes)} stays ={' '}
-            <Text style={[styles.total, over && { color: colors.danger }]}>{minutes(t.totalMinutes)}</Text>
-          </Text>
-          {t.budgetMinutes !== null ? (
-            <Text style={[styles.budget, over && { color: colors.danger, fontWeight: '600' }]}>
-              {over
-                ? `Over your ${minutes(t.budgetMinutes)} budget by ${minutes(t.totalMinutes - t.budgetMinutes)}`
-                : `Within your ${minutes(t.budgetMinutes)} budget`}
-            </Text>
+          {osm.config?.enabled ? (
+            <OsmLoginCard config={osm.config} session={osm.session} onLogin={osm.login} onLogout={osm.logout} />
           ) : null}
-          {t.staysShortened ? <Text style={styles.note}>Stays were shortened to fit your time.</Text> : null}
-          <Text style={styles.muted}>Shortest direct walk: {minutes(t.shortestWalkMinutes)}</Text>
-        </Card>
 
-        <Notices items={plan.notices} />
-
-        <SectionTitle>Route</SectionTitle>
-        <View style={styles.stopRow}>
-          <View style={[styles.dot, { backgroundColor: colors.origin }]} />
-          <View style={{ flex: 1 }}>
-            <Text style={styles.stopName}>Start: {plan.origin.name}</Text>
-            {/* A typed start or end is looked up with Google; the phone's own position is not. */}
-            {plan.origin.name !== 'My location' ? <GoogleCredit /> : null}
-          </View>
-        </View>
-        {plan.stops.map((s, i) => (
-          <View key={`${s.itemId}-${i}`} style={styles.stopRow}>
-            <View style={styles.num}>
-              <Text style={styles.numText}>{i + 1}</Text>
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.stopName}>{s.name}</Text>
-              <Text style={styles.muted}>
-                {s.label} · arrive at +{minutes(s.arriveMinute)} · stay {minutes(s.stayMinutes)}
-                {s.rating !== null
-                  ? ` · ★ ${s.rating.toFixed(1)}${s.ratingCount ? ` (${s.ratingCount.toLocaleString('en')})` : ''}`
-                  : ''}
+          <Card style={over ? styles.overCard : undefined}>
+            <Text style={styles.totalLine}>
+              {minutes(t.walkMinutes)} walking + {minutes(t.stayMinutes)} stays ={' '}
+              <Text style={[styles.total, over && { color: colors.danger }]}>{minutes(t.totalMinutes)}</Text>
+            </Text>
+            {t.budgetMinutes !== null ? (
+              <Text style={[styles.budget, over && { color: colors.danger, fontWeight: '600' }]}>
+                {over
+                  ? `Over your ${minutes(t.budgetMinutes)} budget by ${minutes(t.totalMinutes - t.budgetMinutes)}`
+                  : `Within your ${minutes(t.budgetMinutes)} budget`}
               </Text>
-              {s.wishConfirmed ? <Text style={styles.wish}>✓ {s.wishConfirmed}</Text> : null}
-              {s.address ? <Text style={styles.muted}>{s.address}</Text> : null}
-              {s.source !== 'osm' ? <GoogleCredit /> : null}
+            ) : null}
+            {t.staysShortened ? <Text style={styles.note}>Stays were shortened to fit your time.</Text> : null}
+            <Text style={styles.muted}>Shortest direct walk: {minutes(t.shortestWalkMinutes)}</Text>
+          </Card>
+
+          <Notices items={plan.notices} />
+
+          <SectionTitle>Route</SectionTitle>
+          <View style={styles.stopRow}>
+            <View style={[styles.dot, { backgroundColor: colors.origin }]} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.stopName}>Start: {plan.origin.name}</Text>
+              {/* A typed start or end is looked up with Google; the phone's own position is not. */}
+              {plan.origin.name !== 'My location' ? <GoogleCredit /> : null}
             </View>
           </View>
-        ))}
-        <View style={styles.stopRow}>
-          <View style={[styles.dot, { backgroundColor: colors.destination }]} />
-          <View style={{ flex: 1 }}>
-            <Text style={styles.stopName}>End: {plan.destination.name}</Text>
-            <GoogleCredit />
-          </View>
-        </View>
-
-        {plan.coverage.length > 0 ? (
-          <>
-            <SectionTitle>Streets</SectionTitle>
-            {plan.coverage.map((c) => (
-              <CoverageBar key={c.property} coverage={c} />
-            ))}
-          </>
-        ) : null}
-
-        {plan.skipped.length > 0 ? (
-          <>
-            <SectionTitle>Skipped</SectionTitle>
-            {plan.skipped.map((s, i) => (
-              <View key={`${s.itemId}-${i}`} style={styles.skipped}>
-                <Text style={styles.stopName}>{s.label}</Text>
-                <Text style={styles.muted}>{skippedSentence(s)}</Text>
+          {plan.stops.map((s, i) => (
+            <View key={`${s.itemId}-${i}`} style={styles.stopRow}>
+              <View style={styles.num}>
+                <Text style={styles.numText}>{i + 1}</Text>
               </View>
-            ))}
-          </>
-        ) : null}
+              <View style={{ flex: 1 }}>
+                <Text style={styles.stopName}>{s.name}</Text>
+                <Text style={styles.muted}>
+                  {s.label} · arrive at +{minutes(s.arriveMinute)} · stay {minutes(s.stayMinutes)}
+                  {s.rating !== null
+                    ? ` · ★ ${s.rating.toFixed(1)}${s.ratingCount ? ` (${s.ratingCount.toLocaleString('en')})` : ''}`
+                    : ''}
+                </Text>
+                {s.wishConfirmed ? <Text style={styles.wish}>✓ {s.wishConfirmed}</Text> : null}
+                {s.address ? <Text style={styles.muted}>{s.address}</Text> : null}
+                {s.source !== 'osm' ? <GoogleCredit /> : null}
+              </View>
+            </View>
+          ))}
+          <View style={styles.stopRow}>
+            <View style={[styles.dot, { backgroundColor: colors.destination }]} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.stopName}>End: {plan.destination.name}</Text>
+              <GoogleCredit />
+            </View>
+          </View>
 
-        <View style={styles.buttons}>
-          <Button title="Edit request" kind="secondary" onPress={props.onEdit} style={{ flex: 1 }} />
-          <Button title="New plan" onPress={props.onNew} style={{ flex: 1 }} />
-        </View>
-      </ScrollView>
+          {plan.coverage.length > 0 ? (
+            <>
+              <SectionTitle>Streets</SectionTitle>
+              {plan.coverage.map((c) => (
+                <CoverageBar key={c.property} coverage={c} />
+              ))}
+            </>
+          ) : null}
+
+          {plan.skipped.length > 0 ? (
+            <>
+              <SectionTitle>Skipped</SectionTitle>
+              {plan.skipped.map((s, i) => (
+                <View key={`${s.itemId}-${i}`} style={styles.skipped}>
+                  <Text style={styles.stopName}>{s.label}</Text>
+                  <Text style={styles.muted}>{skippedSentence(s)}</Text>
+                </View>
+              ))}
+            </>
+          ) : null}
+
+          <View style={styles.buttons}>
+            <Button title="Edit request" kind="secondary" onPress={props.onEdit} style={{ flex: 1 }} />
+            <Button title="New plan" onPress={props.onNew} style={{ flex: 1 }} />
+          </View>
+        </ScrollView>
+      </MapSplit>
 
       {walk.active && plan.questions ? (
         <QuestionPopup
@@ -161,19 +162,9 @@ function WalkStatusLine(props: { status: WalkStatus; canAsk: boolean; answered: 
     case 'sending':
       text = 'Sending your answers…';
       break;
-    case 'sent': {
-      const r = status.result;
-      const n = r.applied.length;
-      const what = `${n} street answer${n === 1 ? '' : 's'}`;
-      text =
-        r.mode === 'upload'
-          ? `Thank you! ${what} added to OpenStreetMap (changeset ${r.changesetId}).`
-          : `Thank you! ${what} saved (dry run: not uploaded to OpenStreetMap).`;
-      const kept = r.appOnly?.length ?? 0;
-      if (kept) text += ` ${kept} kept in the app only (OpenStreetMap needs to know which side the sidewalk is on).`;
-      if (r.skipped.length) text += ` ${r.skipped.length} skipped: ${r.skipped.map((x) => x.reason).join('; ')}.`;
+    case 'sent':
+      text = sentAnswers(status.result);
       break;
-    }
     case 'error':
       return (
         <View>
@@ -186,9 +177,8 @@ function WalkStatusLine(props: { status: WalkStatus; canAsk: boolean; answered: 
 }
 
 const styles = StyleSheet.create({
-  map: { height: '42%', backgroundColor: colors.border },
   panel: { flex: 1 },
-  panelContent: { padding: space.lg, paddingBottom: space.xl },
+  panelContent: { padding: space.lg, paddingTop: space.xs, paddingBottom: space.xl },
   overCard: { borderColor: colors.danger, backgroundColor: colors.dangerSoft },
   totalLine: { fontSize: 16, color: colors.text },
   total: { fontSize: 18, fontWeight: '700', color: colors.text },

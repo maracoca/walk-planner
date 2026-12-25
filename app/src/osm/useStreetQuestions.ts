@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Vibration } from 'react-native';
 import * as Location from 'expo-location';
-import * as api from '../api/client';
-import type { AnswerValue, QuestionProperty, StreetAnswer, StreetQuestion, StreetQuestions, UploadResult } from '../api/types';
+import type * as api from '../api/client';
+import type { AnswerValue, QuestionProperty, StreetQuestion, StreetQuestions, UploadResult } from '../api/types';
 import { isDark, meters, metersToLine, type Pt } from './geo';
 import { ensureLocation } from '../location';
+import type { OsmSession } from './session';
+import { unsentAnswers } from './unsent';
 
 export interface AnswerOption {
   value: AnswerValue;
@@ -62,20 +64,20 @@ const MAX_ACCURACY_M = 40;
  * only once the user has walked part of the street, at most a few per walk, with a pause between them, and
  * one question per street (the one the street model is least sure of, or without the model the kind asked least so far
  * in this walk, so the questions vary).
- * Answers are kept until the walk ends (or the app goes to the background) and then sent in one go.
+ * Answers are saved on the phone at once and sent in one go when the walk ends (or the app goes to the background).
+ * Without a connection they stay saved (see AnswerQueue).
  */
 export function useStreetQuestions(opts: {
   questions: StreetQuestions | undefined;
-  token: string | null;
+  session: OsmSession | null;
   onLoginExpired: () => void;
 }) {
-  const { questions, token, onLoginExpired } = opts;
+  const { questions, session, onLoginExpired } = opts;
   const [walking, setWalking] = useState(false);
   const [active, setActive] = useState<ActiveQuestion | null>(null);
   const [status, setStatus] = useState<WalkStatus>({ kind: 'idle' });
   const [answeredCount, setAnsweredCount] = useState(0);
 
-  const pending = useRef<StreetAnswer[]>([]);
   const walked = useRef(new Map<number, number>());
   const asked = useRef(new Set<number>());
   const askedKinds = useRef(new Map<QuestionProperty, number>());
@@ -84,28 +86,33 @@ export function useStreetQuestions(opts: {
   /** The question on screen, readable from the GPS callback without re-subscribing. */
   const activeRef = useRef<ActiveQuestion | null>(null);
 
-  const canAsk = !!token && !!questions && questions.streets.length > 0;
+  const walkingRef = useRef(false);
+  useEffect(() => {
+    walkingRef.current = walking;
+  }, [walking]);
 
-  const send = useCallback(async (): Promise<void> => {
-    if (!token || pending.current.length === 0) return;
-    const batch = pending.current;
-    pending.current = [];
-    setStatus({ kind: 'sending' });
+  const canAsk = !!session && !!questions && questions.streets.length > 0;
+
+  /** quiet: in the middle of a walk; the answers are safe on the phone, so a failure is not shown. */
+  const send = useCallback(async (quiet = false): Promise<void> => {
+    if (!session) return;
+    const queue = unsentAnswers(session);
+    if ((await queue.load()) === 0) return;
+    if (!quiet) setStatus({ kind: 'sending' });
     try {
-      const result = await api.osmAnswers(token, batch);
-      setStatus({ kind: 'sent', result });
+      const result = await queue.send(session.token);
+      if (!quiet) setStatus(result ? { kind: 'sent', result } : { kind: 'idle' });
     } catch (e) {
+      if (quiet) return;
       const err = e as api.ApiRequestError;
       if (err.osmLogin) {
         onLoginExpired();
-        setStatus({ kind: 'error', message: 'Your OpenStreetMap login has expired. Log in again to send your answers.' });
+        setStatus({ kind: 'error', message: 'Your OpenStreetMap login has expired. Your answers are saved on this phone; log in again to send them.' });
       } else {
-        setStatus({ kind: 'error', message: err.message ?? 'Could not send your answers.' });
+        setStatus({ kind: 'error', message: `Your answers are saved on this phone and not sent yet. ${err.message ?? ''}`.trim() });
       }
-      // Keep them for the next try.
-      pending.current = [...batch, ...pending.current];
     }
-  }, [token, onLoginExpired]);
+  }, [session, onLoginExpired]);
 
   const onFix = useCallback(
     (loc: Location.LocationObject) => {
@@ -192,19 +199,22 @@ export function useStreetQuestions(opts: {
   // Leaving the app may end it: send what we have.
   useEffect(() => {
     const s = AppState.addEventListener('change', (state) => {
-      if (state === 'background') void send();
+      if (state === 'background') void send(walkingRef.current);
     });
     return () => s.remove();
   }, [send]);
 
-  const answer = useCallback((value: AnswerValue | null) => {
-    const q = activeRef.current;
-    activeRef.current = null;
-    setActive(null);
-    if (!q || value === null) return;
-    pending.current.push({ wayId: q.street.wayId, property: q.property, value, answeredAt: new Date().toISOString() });
-    setAnsweredCount((n) => n + 1);
-  }, []);
+  const answer = useCallback(
+    (value: AnswerValue | null) => {
+      const q = activeRef.current;
+      activeRef.current = null;
+      setActive(null);
+      if (!q || value === null || !session) return;
+      void unsentAnswers(session).add({ wayId: q.street.wayId, property: q.property, value, answeredAt: new Date().toISOString() });
+      setAnsweredCount((n) => n + 1);
+    },
+    [session],
+  );
 
   const start = useCallback(() => {
     walked.current.clear();
@@ -221,9 +231,9 @@ export function useStreetQuestions(opts: {
     setWalking(false);
     activeRef.current = null;
     setActive(null);
-    if (pending.current.length > 0) await send();
-    else setStatus({ kind: 'idle' });
+    setStatus({ kind: 'idle' });
+    await send();
   }, [send]);
 
-  return { canAsk, walking, active, status, answeredCount, start, stop, answer, retry: send, hasPending: () => pending.current.length > 0 };
+  return { canAsk, walking, active, status, answeredCount, start, stop, answer, retry: () => void send() };
 }

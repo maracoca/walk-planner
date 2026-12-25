@@ -28,7 +28,7 @@ import type { Item, StreetPreference } from "../types.js";
 import { plan, type PlanCandidate, type PlanInput, type PlanResult, type SkipReason } from "./planner.js";
 import { minimumStay } from "./stays.js";
 import { adjustedRating } from "../places/rating.js";
-import { questionRules, streetQuestions } from "../osm/streetQuestions.js";
+import { chooseQuestions, questionRules, streetQuestions } from "../osm/streetQuestions.js";
 import { streetProperty } from "../routing/streetProperties.js";
 
 export type LocationInput = { text: string } | { lat: number; lng: number; label?: string };
@@ -422,6 +422,6 @@ export async function planWalk(city: CityData, req: PlanRequest, options: PlanOp
             allowedPerStopMinutes: result.optionalAllowanceMinutes ?? 0,
           },
     /** Streets on this walk the app may ask about (unknown lighting, surface or sidewalks), and how to ask. */
-    questions: { rules: questionRules(), streets: streetQuestions(graph, paths, city.streetChances) },
+    questions: { rules: questionRules(), streets: chooseQuestions(streetQuestions(graph, paths, city.streetChances)) },
   };
 }

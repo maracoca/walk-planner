@@ -15,7 +15,7 @@
  * The answers are uploaded to OpenStreetMap in the user's name (osmClient.ts).
  */
 import type { StreetChanceLookup, StreetGraph } from "../data/cityTypes.js";
-import { PARAMS } from "../params.js";
+import { metersPerMinute, PARAMS } from "../params.js";
 import type { LatLng, Path } from "../routing/router.js";
 import { judgeStreet, streetProperty } from "../routing/streetProperties.js";
 
@@ -66,6 +66,8 @@ export interface StreetQuestion {
   name: string | null;
   /** Metres of the walk on this street. */
   meters: number;
+  /** How far along the walk the street starts. */
+  atMeters: number;
   /** The walked parts of the street, as [lat, lng] lines (one per stretch). */
   segments: LatLng[][];
   /** The street model's chance of yes for each property (src/model/streetModel.ts), when it has one. */
@@ -193,12 +195,15 @@ export function streetQuestions(graph: StreetGraph, paths: Path[], chances?: Str
   const wayIds = graph.edgeWayId;
   if (!wayIds) return [];
   const byWay = new Map<number, StreetQuestion>();
+  let walked = 0;
   for (const path of paths) {
     let current: { wayId: number; points: LatLng[] } | null = null;
     path.edges.forEach((e, i) => {
       const wayId = wayIds[e];
       const tags = graph.tagSets[graph.edgeTagSet[e]];
       const open = unknownProperties(tags);
+      const at = walked;
+      walked += graph.edgeLength[e];
       if (open.length === 0) {
         current = null;
         return;
@@ -206,7 +211,7 @@ export function streetQuestions(graph: StreetGraph, paths: Path[], chances?: Str
       const a = path.nodes[i], b = path.nodes[i + 1];
       let q = byWay.get(wayId);
       if (!q) {
-        q = { wayId, properties: open, name: tags.name ?? null, meters: 0, segments: [] };
+        q = { wayId, properties: open, name: tags.name ?? null, meters: 0, atMeters: Math.round(at), segments: [] };
         byWay.set(wayId, q);
       }
       q.meters += graph.edgeLength[e];
@@ -227,8 +232,25 @@ export function streetQuestions(graph: StreetGraph, paths: Path[], chances?: Str
   }
   return out
     .sort((x, y) => (unsureness(y) ?? -1) - (unsureness(x) ?? -1) || y.meters - x.meters)
-    .slice(0, PARAMS.questionCandidates.value)
     .map((q) => ({ ...q, meters: Math.round(q.meters) }));
+}
+
+/**
+ * The streets to really ask about, at most params.questionMaxPerWalk, from streetQuestions' list (least sure first).
+ * The phone asks when the user reaches a street, and only a few times with a pause in between. Given the whole list it
+ * asked about the first streets on the way: on the first real walk (E64) two of three questions went to parts of one
+ * street the model was 99 % sure of, and none was left for the footpath it was least sure of. So the choice is made
+ * here: least sure first, each street name once, and far enough apart that the pause never hides a chosen one.
+ */
+export function chooseQuestions(list: StreetQuestion[]): StreetQuestion[] {
+  const apart = (PARAMS.questionMinGapSeconds.value / 60) * metersPerMinute() * PARAMS.questionGapMargin.value;
+  const chosen: StreetQuestion[] = [];
+  for (const q of list) {
+    if (chosen.length >= PARAMS.questionMaxPerWalk.value) break;
+    if (chosen.some((c) => (q.name !== null && c.name === q.name) || Math.abs(c.atMeters - q.atMeters) < apart)) continue;
+    chosen.push(q);
+  }
+  return chosen;
 }
 
 /** The street model's question for each street question. */

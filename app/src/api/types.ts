@@ -167,6 +167,8 @@ export interface StreetQuestion {
   properties: QuestionProperty[];
   name: string | null;
   meters: number;
+  /** How far along the walk the street starts. */
+  atMeters?: number;
   /** Walked parts of the street, as [lat, lng] lines. */
   segments: [number, number][][];
   /** The street model's chance of yes per property; when present, properties come least sure first. */

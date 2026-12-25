@@ -90,10 +90,10 @@ Response:
       "cityCount": 40 }                    // OSM places of this kind mapped in the whole city, or null
   ],
   "notices": [],
-  "questions": {                         // streets of this walk the app may ask about (lighting, surface or sidewalks unknown)
+  "questions": {                         // the few streets of this walk the app asks about (lighting, surface or sidewalks unknown)
     "rules": { "maxPerWalk": 3, "minGapSeconds": 180, "showSeconds": 10, "minWalkedMeters": 30, "nearWayMeters": 25 },
     "streets": [
-      { "wayId": 13341852, "properties": ["lit", "surface"], "name": "Strada Ilie Măcelaru", "meters": 119,
+      { "wayId": 13341852, "properties": ["lit", "surface"], "name": "Strada Ilie Măcelaru", "meters": 119, "atMeters": 640,  // atMeters: how far along the walk it starts
         "segments": [[[46.768, 23.585], [46.767, 23.586]]],     // walked parts of the OSM way, [lat, lng]
         "chances": { "lit": 0.62, "surface": 0.97 } }         // street model's chance of yes; only with the model
     ]                                    // empty when the city was built without OSM way ids
@@ -125,7 +125,8 @@ they are on (at most one question per street):
 Which streets: with the street model (a saved model in `server/data/models/` and the city's street table from
 `npm run export:streets`), the streets the model is least sure about come first, and on each street the property it
 is least sure about (an answer there teaches it the most; each answer also updates the model's guesses for the
-streets within 500 m at once). Without the model: longest walked stretch first.
+streets within 500 m at once). Without the model: longest walked stretch first. At most `maxPerWalk` streets are sent, each street
+name once, far enough apart for the pause between questions.
 
 Answers are uploaded in the user's own name (one changeset per walk) and also kept in `server/data/street-answers.jsonl`,
 so the next plan uses them.

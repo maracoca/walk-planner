@@ -160,13 +160,9 @@ export const PARAMS = {
     "assumed",
     "A street is asked about only if the walk follows it for at least this long, so one answer covers a useful stretch.",
   ),
-  questionCandidates: p(
-    10,
-    "cost-limit",
-    "Most streets sent with a plan as possible questions (least sure first with the street model, otherwise longest first); the app asks only a few of them.",
-  ),
   questionMaxPerWalk: p(3, "assumed", "Most questions asked during one walk."),
   questionMinGapSeconds: p(180, "assumed", "Least time between two questions during a walk."),
+  questionGapMargin: p(1.25, "assumed", "Streets chosen for questions lie this many times farther apart than one walks in questionMinGapSeconds, so a fast walker still gets each question."),
   questionShowSeconds: p(10, "assumed", "A question disappears on its own after this long (no answer = skipped), like Waze's pop-ups."),
   questionMinWalkedMeters: p(
     30,

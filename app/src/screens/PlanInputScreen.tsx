@@ -11,6 +11,7 @@ import {
 import { currentPosition, ensureLocation, openSettings } from '../location';
 import { MOCK } from '../api/client';
 import { Button, ErrorBox } from '../components/ui';
+import { UnsentAnswers } from '../components/UnsentAnswers';
 import { formBudget, MAX_PLACE_CHARS, MAX_REQUEST_CHARS, withLocation, type PlanForm } from '../form';
 import { colors, radius, space } from '../theme';
 
@@ -74,6 +75,8 @@ export function PlanInputScreen(props: {
         <Text style={styles.title}>Plan a walk</Text>
         {props.city ? <Text style={styles.city}>Plans walks in {props.city}</Text> : null}
         {MOCK ? <Text style={styles.mock}>Mock mode: answers are sample data.</Text> : null}
+
+        <UnsentAnswers />
 
         <Text style={styles.label}>From</Text>
         {form.originCoords ? (

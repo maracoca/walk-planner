@@ -119,8 +119,13 @@ async function build(id: string) {
   const closedWayGeoms: Geometry[] = ["line", "area"];
 
   const consider = (osmId: string, tags: Tags, geoms: Geometry[], lat: number, lng: number) => {
-    const preset = matcher.match(tags, geoms);
+    let preset = matcher.match(tags, geoms);
     if (!preset) return;
+    if (preset.current) {
+      // Older tagging: store the current tags too, since a request for a kindergarten looks for education=kindergarten.
+      preset = preset.current;
+      tags = { ...tags, ...preset.tags };
+    }
     const why = placeRejection(preset, tags);
     if (why) {
       increment(rejected, why);
