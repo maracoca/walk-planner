@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import type { Item, PlanResponse, StreetPreference } from '../api/types';
+import type { Item, PlanResponse, StreetPreference, StreetProperty } from '../api/types';
 import { CoverageBar } from '../components/CoverageBar';
 import { GoogleCredit, OsmCredit } from '../components/Credits';
 import { MapSplit } from '../components/MapSplit';
@@ -11,6 +11,8 @@ import { openSettings } from '../location';
 import { useOsmAccount } from '../osm/useOsmAccount';
 import { useReroute, type RerouteStatus } from '../walk/useReroute';
 import { useStreetQuestions, type WalkStatus } from '../osm/useStreetQuestions';
+import { StreetSlider } from '../components/StreetSlider';
+import { useStreetRoutes } from '../useStreetRoutes';
 import { StopChanger } from '../components/StopChanger';
 import { Button, Card, ErrorBox, Notices, SectionTitle } from '../components/ui';
 import { minutes, sentAnswers, skippedSentence } from '../format';
@@ -22,6 +24,11 @@ export function ResultScreen(props: {
   onNew: () => void;
   items: Item[];
   street: StreetPreference[];
+  /** Changes with every new plan from the server. */
+  planId: number;
+  streetProperties: StreetProperty[];
+  /** The user picked another route for the same stops. */
+  onStreetRoute: (plan: PlanResponse, street: StreetPreference[]) => void;
   /** A new route during the walk. */
   onRerouted: (plan: PlanResponse) => void;
   /** The same request with other places; null after a new route, whose start is somewhere on the way. */
@@ -45,10 +52,20 @@ export function ResultScreen(props: {
   });
   useEffect(() => setWalking(walk.walking), [walk.walking]);
 
+  const slider = useStreetRoutes({
+    plan,
+    planId: props.planId,
+    street: props.street,
+    // The route stays as it is during a walk.
+    enabled: !walk.walking,
+    onTheWay: props.onOtherPlaces === null,
+    onPick: props.onStreetRoute,
+  });
+
   return (
     <View style={{ flex: 1 }}>
       <MapSplit
-        map={<RouteMap plan={plan} showUser={walk.walking} highlight={walk.active?.street.segments} />}
+        map={<RouteMap plan={plan} others={slider?.others} showUser={walk.walking} highlight={walk.active?.street.segments} />}
         credit={<OsmCredit />}
       >
         <ScrollView style={styles.panel} contentContainerStyle={styles.panelContent}>
@@ -83,6 +100,8 @@ export function ResultScreen(props: {
             {t.staysShortened ? <Text style={styles.note}>Stays were shortened to fit your time.</Text> : null}
             <Text style={styles.muted}>Shortest direct walk: {minutes(t.shortestWalkMinutes)}</Text>
           </Card>
+
+          {slider ? <StreetSlider slider={slider} properties={props.streetProperties} coverage={plan.coverage} /> : null}
 
           <Notices items={plan.notices} />
 
@@ -142,7 +161,7 @@ export function ResultScreen(props: {
           ) : null}
           <ErrorBox message={props.error} />
 
-          {plan.coverage.length > 0 ? (
+          {!slider && plan.coverage.length > 0 ? (
             <>
               <SectionTitle>Streets</SectionTitle>
               {plan.coverage.map((c) => (

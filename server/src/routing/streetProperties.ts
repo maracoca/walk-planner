@@ -28,6 +28,8 @@ export interface StreetRule {
 export interface StreetProperty {
   id: StreetPropertyId;
   label: string;
+  /** One or two words for a button. */
+  short: string;
   /** Plain words for good / bad streets, e.g. "lit" / "unlit". */
   goodWord: string;
   badWord: string;
@@ -39,10 +41,16 @@ export interface StreetProperty {
 const CAR_FREE = ["pedestrian", "footway", "path", "steps", "cycleway", "bridleway", "corridor", "track"];
 const MAIN_ROADS = ["primary", "primary_link", "secondary", "secondary_link", "tertiary", "tertiary_link"];
 
+/** Not an OSM tag: set when a city is loaded, on streets right next to a main road (src/data/besideStreets.ts). */
+export const BESIDE_MAIN_ROAD = "app:beside_main_road";
+
+export const isMainRoad = (tags: Record<string, string>): boolean => MAIN_ROADS.includes(tags.highway);
+
 export const STREET_PROPERTIES: StreetProperty[] = [
   {
     id: "lit",
     label: "Lit streets",
+    short: "Lit",
     goodWord: "lit",
     badWord: "unlit",
     description: "well-lit streets, lighting at night (walking after dark, feeling safe at night)",
@@ -54,6 +62,7 @@ export const STREET_PROPERTIES: StreetProperty[] = [
   {
     id: "paved",
     label: "Paved, smooth paths",
+    short: "Smooth",
     goodWord: "paved",
     badWord: "rough or unpaved",
     description: "paved or smooth paths, no gravel, dirt or broken surfaces (a less tiring walk; a stroller, a wheelchair, a walker or a suitcase)",
@@ -76,6 +85,7 @@ export const STREET_PROPERTIES: StreetProperty[] = [
   {
     id: "no_steps",
     label: "No stairs",
+    short: "No stairs",
     goodWord: "step-free",
     badWord: "with stairs",
     description: "no stairs or steps (a less tiring walk; a stroller, a wheelchair, a walker, a suitcase, bad knees)",
@@ -87,11 +97,14 @@ export const STREET_PROPERTIES: StreetProperty[] = [
   },
   {
     id: "quiet",
-    label: "Little traffic",
+    label: "Away from traffic",
+    short: "Away from traffic",
     goodWord: "car-free or residential",
     badWord: "along main roads",
     description: "quiet streets, little traffic, away from busy roads (less noise, walking with children)",
     rules: [
+      // A sidewalk or path right next to the cars is not away from them.
+      { keys: [BESIDE_MAIN_ROAD], values: ["yes"], result: "bad" },
       // A sidewalk mapped as its own way runs beside some road; which one is not recorded.
       { keys: ["footway"], values: ["sidewalk"], result: "unknown" },
       { keys: ["highway"], values: [...CAR_FREE, "living_street", "residential", "service"], result: "good" },
@@ -101,6 +114,7 @@ export const STREET_PROPERTIES: StreetProperty[] = [
   {
     id: "sidewalk",
     label: "Sidewalks",
+    short: "Sidewalks",
     goodWord: "with a sidewalk or car-free",
     badWord: "no sidewalk",
     description: "streets with sidewalks, not walking on the road (walking with children, keeping away from cars)",

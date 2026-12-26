@@ -7,7 +7,7 @@ The app works in two steps:
 2. **Plan**: send the (possibly edited) items with origin, destination and time, and get back the route.
 
 ## `GET /api/health`
-`{ "ok": true, "city": "Cluj-Napoca", "bbox": { south, west, north, east }, "streetProperties": [ { "id": "lit", "label": "Lit streets" } ] }`
+`{ "ok": true, "city": "Cluj-Napoca", "bbox": { south, west, north, east }, "streetProperties": [ { "id": "lit", "label": "Lit streets", "short": "Lit" } ] }`
 
 `streetProperties` is the menu of street preferences the app may offer (the user can add one on the review screen).
 
@@ -54,6 +54,7 @@ Request:
   "departAt": "2026-11-14T15:00:00+02:00",              // optional, default now
   "items": [ /* items from /api/understand, possibly edited */ ],
   "street": [ /* street preferences, possibly edited */ ],
+  "streetStrength": 0.7,                                // optional, from the street slider: how closely to follow the "prefer" wishes (0.35 = most, 1 = not at all)
   "avoid": ["osm:n123"],                                // optional: places to replace when anything else fits
   "choose": [ { "itemId": "i1", "placeId": "osm:n456" } ]  // optional: places the user picked for an item
 }
@@ -99,6 +100,7 @@ Response:
     "budgetMinutes": 90, "withinBudget": true, "staysShortened": true,
     "shortestWalkMinutes": 25            // walking with no preferences and no stops
   },
+  "streetStrength": 0.7,                  // how closely the "prefer" street wishes were followed; 1 = not at all
   "coverage": [
     { "property": "lit", "label": "Lit streets", "goodWord": "lit", "badWord": "unlit", "goodPercent": 60, "badPercent": 10, "unknownPercent": 30 }
   ],
@@ -128,6 +130,36 @@ Notes:
 - `/api/plan` answers 200 even when items are skipped (they are in `skipped`). It answers 400 when the start or end cannot be found or is outside the city's map, and when a field is missing, has the wrong type or is over a limit: at most 12 items, 5 kinds of place per item in each of `osm`, `googleTypes` and `search`, `stayMinutes` 0-600, 200 characters for a start or end text (`params.ts`; `/api/understand` has the same text limit).
 - When following a "prefer" street wish would cost a required stop, the wish is followed less closely and `notices` says so.
 - `stops` are in visiting order and `legs[k]` leads to `stops[k]` (the last leg to the end). A place appears at most once, also when two items could use it.
+
+## `POST /api/streets`
+The street slider: the really different routes for a plan's stops, from the fastest to the one with the most of what the user
+wants. Stops, order and stays do not change; nothing is searched.
+
+Request:
+```jsonc
+{
+  "points": [ { "lat": 46.78, "lng": 23.58 }, { "lat": 46.77, "lng": 23.59, "stayMinutes": 15, "placeId": "osm:n456" }, { "lat": 46.76, "lng": 23.57 } ],  // start, stops in order, end
+  "street": [ { "property": "quiet", "mode": "prefer" } ],
+  "budgetMinutes": 90,                   // or null; longer routes that do not fit are left out
+  "departAt": "2026-11-14T13:00:00.000Z",
+  "strength": 0.7,                       // the plan's streetStrength: its route is then always one of the answers. Left out after the wishes changed
+  "onTheWay": false                      // true when the start is somewhere on the way (after a new route during a walk)
+}
+```
+Response:
+```jsonc
+{
+  "street": [ /* the wishes as used: "no stairs" is always a must here */ ],
+  "at": 1,                               // the route on screen; without strength, the best one within the usual extra length
+  "noTime": false,                       // longer routes were left out because of the time or a stop that closes
+  "notice": null,                        // e.g. no walk without stairs exists
+  "routes": [                            // 1-5, fastest first
+    { "strength": 1, "meters": 1600, "legs": [ /* as in a plan */ ], "walkMinutes": 19, "totalMinutes": 34,
+      "arriveMinutes": [8], "coverage": [ /* as in a plan */ ], "questions": [ /* streets, as in a plan */ ] }
+  ]
+}
+```
+A picked route becomes the plan's; its `strength` and the wishes go into later plan requests as `streetStrength` and `street`.
 
 ## OpenStreetMap street questions
 

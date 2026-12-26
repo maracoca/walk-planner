@@ -26,6 +26,8 @@ export default function App() {
   const [plan, setPlan] = useState<PlanResponse | null>(null);
   /** The request behind `plan`, for asking for other places or changing one stop. */
   const [planned, setPlanned] = useState<PlanRequest | null>(null);
+  /** Grows with every plan from the server, so the result screen knows a new one from another route for the same stops. */
+  const [planId, setPlanId] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [server, setServer] = useState<HealthResponse | null>(null);
@@ -70,6 +72,7 @@ export default function App() {
     try {
       const res = await api.plan(request);
       setPlan(res);
+      setPlanId((n) => n + 1);
       setPlanned(request);
       setScreen('result');
     } catch (e) {
@@ -132,8 +135,17 @@ export default function App() {
             plan={plan}
             items={items}
             street={street}
+            planId={planId}
+            streetProperties={server?.streetProperties ?? []}
+            onStreetRoute={(next, wishes) => {
+              setPlan(next);
+              // A new route, another stop or other places keep to the chosen streets.
+              setStreet(wishes);
+              setPlanned((p) => p && { ...p, street: wishes, streetStrength: next.streetStrength });
+            }}
             onRerouted={(next) => {
               setPlan(next);
+              setPlanId((n) => n + 1);
               // The first request no longer describes this plan.
               setPlanned(null);
             }}

@@ -1,15 +1,18 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import MapView, { LatLng, Marker, Polyline } from 'react-native-maps';
-import type { PlanResponse } from '../api/types';
+import type { PlanResponse, StreetRoute } from '../api/types';
 import { colors } from '../theme';
 
 export function RouteMap({
   plan,
   showUser = false,
   highlight,
+  others,
 }: {
   plan: PlanResponse;
+  /** Other routes for the same stops, drawn in grey under the chosen one. */
+  others?: StreetRoute[];
   /** Show the user's position (during a walk). */
   showUser?: boolean;
   /** Lines to mark, e.g. the street a question is about. */
@@ -42,10 +45,16 @@ export function RouteMap({
     };
   }, [allCoords]);
 
-  // A changed plan: show the whole new route.
+  // A changed plan: show the whole new route. Another route for the same stops keeps the map still.
+  const { origin, destination, stops } = plan;
+  const places = [origin, ...stops, destination].map((p) => `${p.lat},${p.lng}`).join(';');
+  const newest = useRef(allCoords);
   useEffect(() => {
-    mapRef.current?.fitToCoordinates(allCoords, { edgePadding: { top: 40, right: 40, bottom: 40, left: 40 }, animated: true });
-  }, [allCoords]);
+    newest.current = [...allCoords, ...(others ?? []).flatMap((r) => r.legs.flatMap((l) => l.points.map(([latitude, longitude]) => ({ latitude, longitude }))))];
+  });
+  useEffect(() => {
+    mapRef.current?.fitToCoordinates(newest.current, { edgePadding: { top: 40, right: 40, bottom: 40, left: 40 }, animated: true });
+  }, [places]);
 
   return (
     <MapView
@@ -60,9 +69,21 @@ export function RouteMap({
         })
       }
     >
+      {others?.flatMap((r, n) =>
+        r.legs.map((leg, i) => (
+          <Polyline
+            key={`other-${n}-${i}`}
+            coordinates={leg.points.map(([lat, lng]) => ({ latitude: lat, longitude: lng }))}
+            strokeColor={colors.otherRoute}
+            strokeWidth={4}
+            zIndex={0}
+          />
+        )),
+      )}
       {plan.legs.map((leg, i) => (
         <Polyline
           key={`leg-${i}`}
+          zIndex={1}
           coordinates={leg.points.map(([lat, lng]) => ({ latitude: lat, longitude: lng }))}
           strokeColor={colors.route}
           strokeWidth={5}

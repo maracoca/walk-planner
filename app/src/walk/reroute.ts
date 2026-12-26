@@ -27,6 +27,7 @@ export function rerouteRequest(opts: {
       return count ? [{ ...item, count, required: true }] : [];
     }),
     street: opts.street,
+    streetStrength: plan.streetStrength,
     places: stops.map((s) => ({
       itemId: s.itemId,
       placeId: s.placeId!,

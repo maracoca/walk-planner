@@ -40,6 +40,11 @@ export interface PlanRequest {
   departAt?: string;
   items: Item[];
   street: StreetPreference[];
+  /**
+   * How closely to follow the "prefer" street wishes: a good street counts as this fraction of its length, 1 = not at all.
+   * Set by the app after the user moved the street slider (streetRoutes.ts); otherwise the app's own rule applies.
+   */
+  streetStrength?: number;
   /** For a second plan: places to replace, and places the user picked (see Stop.alternatives in docs/api.md). */
   choices?: Choices;
   /** For a new route during a walk: the only places considered; nothing is searched. */
@@ -48,19 +53,19 @@ export interface PlanRequest {
 
 export class UserError extends Error {}
 
-interface Place {
+export interface Place {
   name: string;
   lat: number;
   lng: number;
 }
 
-interface Snapped {
+export interface Snapped {
   node: number;
   /** Straight walk from the point to its street node. */
   snapMeters: number;
 }
 
-const minutesFor = (meters: number) => meters / metersPerMinute();
+export const minutesFor = (meters: number) => meters / metersPerMinute();
 
 async function resolve(city: CityData, input: LocationInput, what: string): Promise<Place> {
   if ("text" in input) {
@@ -74,7 +79,7 @@ async function resolve(city: CityData, input: LocationInput, what: string): Prom
   return { name: input.label ?? "Selected point", lat: input.lat, lng: input.lng };
 }
 
-function snap(city: CityData, p: { lat: number; lng: number }): Snapped | null {
+export function snap(city: CityData, p: { lat: number; lng: number }): Snapped | null {
   const node = city.graph.nearestNode(p.lat, p.lng, PARAMS.snapMaxMeters.value);
   if (node < 0) return null;
   return { node, snapMeters: haversineMeters(p, { lat: city.graph.lat[node], lng: city.graph.lng[node] }) };
@@ -131,10 +136,12 @@ export const DEFAULT_STREET_MODE: NonNullable<PlanOptions["streetMode"]> = "join
  * Strength 1 (plain length) is the last resort, so a walk that fits without preferences always fits here too.
  * This only looks at the walk from start to end; preparePlan weakens it further when a required stop would be lost.
  */
-function jointModel(graph: CityData["graph"], prefs: StreetPreference[], hard: CostModel, so: Snapped, sd: Snapped, budget: number | null): { model: CostModel; strength: number } {
+function jointModel(graph: CityData["graph"], prefs: StreetPreference[], hard: CostModel, so: Snapped, sd: Snapped, budget: number | null, chosen?: number): { model: CostModel; strength: number } {
   const shortest = shortestTree(graph, hard, so.node, [sd.node]).meters[sd.node];
-  const limit = shortest * (1 + PARAMS.preferenceMaxExtraPercent.value / 100);
-  const start = PARAMS.jointPreferenceStrength.value;
+  // A strength the user chose on the slider may cost as much as the slider allows.
+  const limit = shortest * (1 + (chosen == null ? PARAMS.preferenceMaxExtraPercent : PARAMS.sliderMaxExtraPercent).value / 100);
+  const start = chosen ?? PARAMS.jointPreferenceStrength.value;
+  if (start >= 1) return { model: hard, strength: 1 };
   for (const s of [start, ...strengths().filter((x) => x > start && x < 1)]) {
     const model = costModel(graph, prefs, s);
     const m = shortestTree(graph, model, so.node, [sd.node]).meters[sd.node];
@@ -203,7 +210,7 @@ export async function preparePlan(city: CityData, req: PlanRequest, options: Pla
   const soft = hasSoftPreference(req.street);
   const joint = soft && (options.streetMode ?? DEFAULT_STREET_MODE) === "joint";
   // Joint: one preference strength for the whole request; legs later follow the same routes.
-  const start = joint ? jointModel(graph, req.street, hard, so, sd, budget) : null;
+  const start = joint ? jointModel(graph, req.street, hard, so, sd, budget, req.streetStrength) : null;
   const reserve = soft && !joint ? 1 + PARAMS.preferenceMaxExtraPercent.value / 100 : 1;
   const nodes = snaps.map((s) => s.node);
   /** Walking minutes between all points on the routes of this model. */
@@ -245,6 +252,7 @@ export async function preparePlan(city: CityData, req: PlanRequest, options: Pla
     budgetMinutes: budget,
   };
   let prefModel = start?.model ?? null;
+  let streetStrength = start?.strength ?? 1;
   let input: PlanInput = { ...base, ...tables(prefModel ?? hard) };
   if (!Number.isFinite(input.minutes[0][1])) throw new UserError("There is no walking connection between the start and the end with these street requirements.");
 
@@ -260,19 +268,21 @@ export async function preparePlan(city: CityData, req: PlanRequest, options: Pla
       if (target > requiredStops(first)) {
         preferenceEased = true;
         prefModel = hard;
+        streetStrength = 1;
         input = plain;
         for (const s of strengths().filter((x) => x > start.strength && x < 1)) {
           const model = costModel(graph, req.street, s);
           const weaker: PlanInput = { ...base, ...tables(model) };
           if (requiredStops(plan(weaker)) < target) continue;
           prefModel = model;
+          streetStrength = s;
           input = weaker;
           break;
         }
       }
     }
   }
-  return { budget, startMs, origin, dest, so, sd, found, snaps, pointPlace, unreachableItems, hard, prefModel, input, street, relaxed, preferenceEased };
+  return { budget, startMs, origin, dest, so, sd, found, snaps, pointPlace, unreachableItems, hard, prefModel, input, street, streetStrength, relaxed, preferenceEased };
 }
 
 /**
@@ -318,8 +328,21 @@ export function withoutWayBack(points: LatLng[], meters: number): { points: LatL
   return { points: [p, at, ...points.slice(2)], meters: Math.max(0, meters - far(p, a) - far(a, at) + side) };
 }
 
+export interface Leg {
+  points: LatLng[];
+  meters: number;
+  minutes: number;
+}
+
+/** A leg as the app draws it: from the place itself to the street, along the route, and to the next place. */
+export function legBetween(graph: CityData["graph"], path: Path, from: { lat: number; lng: number }, to: { lat: number; lng: number }, a: Snapped, b: Snapped, onTheWay: boolean): Leg {
+  const whole = { points: [[from.lat, from.lng], ...pathPoints(graph, path), [to.lat, to.lng]] as LatLng[], meters: path.meters + a.snapMeters + b.snapMeters };
+  const { points, meters } = onTheWay ? withoutWayBack(whole.points, whole.meters) : whole;
+  return { points, meters: Math.round(meters), minutes: Math.round(minutesFor(meters)) };
+}
+
 export async function planWalk(city: CityData, req: PlanRequest, options: PlanOptions = {}) {
-  const { budget, startMs, origin, dest, so, sd, found, snaps, pointPlace, unreachableItems, hard, prefModel, input, street, relaxed, preferenceEased } = await preparePlan(city, req, options);
+  const { budget, startMs, origin, dest, so, sd, found, snaps, pointPlace, unreachableItems, hard, prefModel, input, street, streetStrength, relaxed, preferenceEased } = await preparePlan(city, req, options);
   req = { ...req, street };
   const graph = city.graph;
   const result = plan(input);
@@ -327,7 +350,7 @@ export async function planWalk(city: CityData, req: PlanRequest, options: PlanOp
   // Route each leg with the street preferences.
   const seq = [0, ...result.stops.map((s) => s.point), 1];
   const paths: Path[] = [];
-  const legs: Array<{ points: LatLng[]; meters: number; minutes: number }> = [];
+  const legs: Leg[] = [];
   for (let k = 0; k + 1 < seq.length; k++) {
     const a = snaps[seq[k]], b = snaps[seq[k + 1]];
     // Joint: follow the same preference-shaped routes the stops were chosen on. Separate: the 12 % rule per leg.
@@ -337,9 +360,7 @@ export async function planWalk(city: CityData, req: PlanRequest, options: PlanOp
     paths.push(leg.path);
     const from = k === 0 ? origin : pointPlace[seq[k]]!;
     const to = k + 2 === seq.length ? dest : pointPlace[seq[k + 1]]!;
-    const whole = { points: [[from.lat, from.lng], ...pathPoints(graph, leg.path), [to.lat, to.lng]] as LatLng[], meters: leg.path.meters + a.snapMeters + b.snapMeters };
-    const { points, meters } = k === 0 && req.places ? withoutWayBack(whole.points, whole.meters) : whole;
-    legs.push({ points, meters: Math.round(meters), minutes: Math.round(minutesFor(meters)) });
+    legs.push(legBetween(graph, leg.path, from, to, a, b, k === 0 && !!req.places));
   }
 
   // The plan reserved extra walking for street preferences; give unused minutes back to shortened stays.
@@ -480,6 +501,8 @@ export async function planWalk(city: CityData, req: PlanRequest, options: PlanOp
       shortestWalkMinutes,
     },
     coverage: cov,
+    /** How closely the "prefer" street wishes were followed; sent back for the street slider and for a new route. */
+    streetStrength,
     skipped,
     notices,
     /** Required street properties that were turned into wishes because no walk keeps to them (see relaxUntilConnected). */

@@ -6,6 +6,8 @@ import type {
   UploadResult,
   PlanRequest,
   PlanResponse,
+  StreetRoutesRequest,
+  StreetRoutesResponse,
   UnderstandRequest,
   UnderstandResponse,
 } from './types';
@@ -78,6 +80,11 @@ export function understand(body: UnderstandRequest): Promise<UnderstandResponse>
 
 export function plan(body: PlanRequest): Promise<PlanResponse> {
   return MOCK ? mockPlan(body) : request('POST', '/api/plan', body);
+}
+
+/** Only for plans with a streetStrength, so never for mock plans. */
+export function streets(body: StreetRoutesRequest): Promise<StreetRoutesResponse> {
+  return request('POST', '/api/streets', body);
 }
 
 export function osmConfig(): Promise<OsmConfig> {

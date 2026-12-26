@@ -15,6 +15,7 @@
  * The answers are uploaded to OpenStreetMap in the user's name (osmClient.ts).
  */
 import type { StreetChanceLookup, StreetGraph } from "../data/cityTypes.js";
+import { SegmentIndex } from "../data/besideStreets.js";
 import { metersPerMinute, PARAMS } from "../params.js";
 import type { LatLng, Path } from "../routing/router.js";
 import { judgeStreet, streetProperty } from "../routing/streetProperties.js";
@@ -108,64 +109,16 @@ export function unknownProperties(tags: Record<string, string>): QuestionPropert
 
 // Sidewalks drawn as their own path
 
-const CELL_DEG = 0.0005; // about 55 m north-south
-const M_PER_DEG = 111_195;
+const sidewalkIndexes = new WeakMap<StreetGraph, SegmentIndex>();
 
-interface SidewalkIndex {
-  cells: Map<string, Array<[number, number, number, number]>>; // segments: lat1, lng1, lat2, lng2
-}
-
-const sidewalkIndexes = new WeakMap<StreetGraph, SidewalkIndex>();
-
-function sidewalkIndex(graph: StreetGraph): SidewalkIndex {
+function sidewalkIndex(graph: StreetGraph): SegmentIndex {
   let idx = sidewalkIndexes.get(graph);
-  if (idx) return idx;
-  idx = { cells: new Map() };
-  const pad = PARAMS.questionSeparateSidewalkMeters.value / M_PER_DEG;
-  for (let n = 0; n < graph.nodeCount; n++) {
-    for (let k = graph.adjStart[n]; k < graph.adjStart[n + 1]; k++) {
-      const to = graph.adjTo[k];
-      if (to < n) continue; // each edge once
-      const tags = graph.tagSets[graph.edgeTagSet[graph.adjEdge[k]]];
-      if (tags.footway !== "sidewalk") continue;
-      const seg: [number, number, number, number] = [graph.lat[n], graph.lng[n], graph.lat[to], graph.lng[to]];
-      const lat0 = Math.floor((Math.min(seg[0], seg[2]) - pad) / CELL_DEG), lat1 = Math.floor((Math.max(seg[0], seg[2]) + pad) / CELL_DEG);
-      const lng0 = Math.floor((Math.min(seg[1], seg[3]) - pad * 2) / CELL_DEG), lng1 = Math.floor((Math.max(seg[1], seg[3]) + pad * 2) / CELL_DEG);
-      for (let a = lat0; a <= lat1; a++) {
-        for (let b = lng0; b <= lng1; b++) {
-          const key = `${a},${b}`;
-          const list = idx.cells.get(key);
-          if (list) list.push(seg);
-          else idx.cells.set(key, [seg]);
-        }
-      }
-    }
+  if (!idx) {
+    idx = new SegmentIndex(graph, (tags) => tags.footway === "sidewalk", PARAMS.questionSeparateSidewalkMeters.value);
+    sidewalkIndexes.set(graph, idx);
   }
-  sidewalkIndexes.set(graph, idx);
   return idx;
 }
-
-/** Metres from point p to segment s (flat approximation, fine at street scale). */
-function pointSegmentMeters(p: LatLng, s: [number, number, number, number]): number {
-  const kx = M_PER_DEG * Math.cos((p[0] * Math.PI) / 180);
-  const ax = (s[1] - p[1]) * kx, ay = (s[0] - p[0]) * M_PER_DEG;
-  const bx = (s[3] - p[1]) * kx, by = (s[2] - p[0]) * M_PER_DEG;
-  const dx = bx - ax, dy = by - ay;
-  const len2 = dx * dx + dy * dy;
-  const t = len2 === 0 ? 0 : Math.max(0, Math.min(1, -(ax * dx + ay * dy) / len2));
-  return Math.hypot(ax + t * dx, ay + t * dy);
-}
-
-/** |cos| of the angle between two segments; 1 = parallel. */
-function parallelness(a: [number, number, number, number], b: [number, number, number, number]): number {
-  const k = Math.cos((a[0] * Math.PI) / 180);
-  const ax = (a[3] - a[1]) * k, ay = a[2] - a[0];
-  const bx = (b[3] - b[1]) * k, by = b[2] - b[0];
-  const la = Math.hypot(ax, ay), lb = Math.hypot(bx, by);
-  return la === 0 || lb === 0 ? 0 : Math.abs(ax * bx + ay * by) / (la * lb);
-}
-
-const MIN_PARALLEL = Math.cos((30 * Math.PI) / 180);
 
 /**
  * True when a sidewalk drawn as its own path runs alongside the walked street: within
@@ -174,13 +127,9 @@ const MIN_PARALLEL = Math.cos((30 * Math.PI) / 180);
  */
 export function hasSeparateSidewalk(graph: StreetGraph, segments: LatLng[][]): boolean {
   const idx = sidewalkIndex(graph);
-  const max = PARAMS.questionSeparateSidewalkMeters.value;
   for (const line of segments) {
     for (let i = 0; i + 1 < line.length; i++) {
-      const road: [number, number, number, number] = [line[i][0], line[i][1], line[i + 1][0], line[i + 1][1]];
-      const mid: LatLng = [(road[0] + road[2]) / 2, (road[1] + road[3]) / 2];
-      const list = idx.cells.get(`${Math.floor(mid[0] / CELL_DEG)},${Math.floor(mid[1] / CELL_DEG)}`);
-      if (list?.some((s) => pointSegmentMeters(mid, s) <= max && parallelness(road, s) >= MIN_PARALLEL)) return true;
+      if (idx.runsBeside([line[i][0], line[i][1], line[i + 1][0], line[i + 1][1]])) return true;
     }
   }
   return false;

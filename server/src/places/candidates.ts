@@ -269,6 +269,9 @@ function remember(list: ItemCandidates[]): ItemCandidates[] {
   return list;
 }
 
+/** The opening hours of a place of a recent plan; null when unknown. */
+export const recentHours = (placeId: string): Candidate["hours"] => recent.get(placeId)?.hours ?? null;
+
 /** A place the app already has from an earlier plan (a stop still to come when the user left the route). */
 export interface GivenPlace {
   itemId: string;

@@ -8,6 +8,7 @@ import { streetProperty } from "../routing/streetProperties.js";
 import type { Choices, GivenPlace } from "../places/candidates.js";
 import type { Item, OsmKind, StreetPreference } from "../types.js";
 import { UserError, type LocationInput, type PlanRequest } from "./planWalk.js";
+import type { StreetRoutesRequest } from "./streetRoutes.js";
 
 type Fields = Record<string, unknown>;
 
@@ -124,17 +125,54 @@ function choices(avoid: unknown, choose: unknown): Choices | undefined {
   };
 }
 
+/** How closely to follow the street wishes; only the strengths the slider uses. */
+function strength(v: unknown): number | undefined {
+  if (v == null) return undefined;
+  if (typeof v !== "number" || !(v >= PARAMS.sliderStrongest.value - 1e-9) || !(v <= 1)) throw new UserError("The street strength is not valid.");
+  return v;
+}
+
+function budget(v: unknown): number | null {
+  if (v != null && !Number.isFinite(v)) throw new UserError("budgetMinutes must be a number or null.");
+  return (v as number | null | undefined) ?? null;
+}
+
+const streets = (v: unknown): StreetPreference[] => {
+  const all = list(v ?? [], "street", 20).map(streetPreference);
+  return all.filter((p, i) => all.findIndex((x) => x.property === p.property) === i);
+};
+
+/** The body of POST /api/streets (the street slider). */
+export function parseStreetRoutesRequest(body: unknown): StreetRoutesRequest {
+  if (!isObject(body)) throw new UserError("The request is not valid.");
+  const points = list(body.points, "points", PARAMS.maxSlots.value + 2).map((v) => {
+    if (!isObject(v)) throw new UserError("A point is not valid.");
+    const { lat, lng } = location({ lat: v.lat, lng: v.lng }, "A point") as { lat: number; lng: number };
+    const stay = v.stayMinutes ?? 0;
+    if (typeof stay !== "number" || !(stay >= 0) || stay > PARAMS.maxBudgetMinutes.value) throw new UserError("A point has no valid stay.");
+    return { lat, lng, stayMinutes: stay, placeId: v.placeId == null ? null : text(v.placeId, "points: placeId", 300) };
+  });
+  if (points.length < 2) throw new UserError("points needs at least a start and an end.");
+  return {
+    points,
+    street: streets(body.street),
+    budgetMinutes: budget(body.budgetMinutes),
+    departAt: body.departAt == null ? undefined : text(body.departAt, "departAt", 100),
+    strength: strength(body.strength),
+    onTheWay: body.onTheWay === true,
+  };
+}
+
 export function parsePlanRequest(body: unknown): PlanRequest {
   if (!isObject(body)) throw new UserError("The request is not valid.");
-  const budget = body.budgetMinutes;
-  if (budget != null && !Number.isFinite(budget)) throw new UserError("budgetMinutes must be a number or null.");
   return {
     origin: location(body.origin, "The start"),
     destination: location(body.destination, "The end"),
-    budgetMinutes: (budget as number | null | undefined) ?? null,
+    budgetMinutes: budget(body.budgetMinutes),
     departAt: body.departAt == null ? undefined : text(body.departAt, "departAt", 100),
     items: list(body.items, "items", PARAMS.maxItemsPerRequest.value).map(planItem),
-    street: list(body.street ?? [], "street", 20).map(streetPreference),
+    street: streets(body.street),
+    streetStrength: strength(body.streetStrength),
     choices: choices(body.avoid, body.choose),
     places: body.places == null ? undefined : list(body.places, "places", 100).map(givenPlace),
   };

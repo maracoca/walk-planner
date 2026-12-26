@@ -12,6 +12,7 @@
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
+import { markBesideMainRoads } from "./besideStreets.js";
 import type { CityConfig, CityData, OsmPlace, StreetGraph } from "./cityTypes.js";
 import { METERS_PER_DEGREE } from "./geo.js";
 
@@ -108,6 +109,7 @@ export async function loadCity(id: string): Promise<CityData> {
     edgeWayId: arrays.edgeWayId as Float64Array | undefined,
     tagSets: meta.tagSets,
   });
+  markBesideMainRoads(graph);
   const stored: StoredPlace[] = JSON.parse(placesText);
   const places: OsmPlace[] = stored.map((p) => ({ ...p, name: p.tags.name ?? null }));
   return makeCityData(await withCurrentSettings(meta.config), graph, places);

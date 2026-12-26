@@ -27,6 +27,8 @@ export interface HealthResponse {
 export interface StreetProperty {
   id: string;
   label: string;
+  /** One or two words for a button. */
+  short?: string;
 }
 
 export interface OsmPreset {
@@ -83,6 +85,8 @@ export interface PlanRequest {
   departAt?: string;
   items: Item[];
   street: StreetPreference[];
+  /** How closely to follow the street wishes, from the street slider; 1 = not at all. */
+  streetStrength?: number;
   /** Places (ids) to replace when anything else fits. */
   avoid?: string[];
   /** Places the user picked for an item. */
@@ -185,6 +189,8 @@ export interface Skipped {
 }
 
 export interface PlanResponse {
+  /** How closely the street wishes were followed (missing in mock plans). */
+  streetStrength?: number;
   departAt?: string;
   /** Missing in mock plans. */
   reroute?: RerouteRules;
@@ -198,6 +204,43 @@ export interface PlanResponse {
   notices: string[];
   /** Streets on this walk with unknown lighting, surface or sidewalks, and how to ask about them (missing in mock plans). */
   questions?: StreetQuestions;
+}
+
+// The street slider: other routes for the same stops
+
+export interface StreetRoutesRequest {
+  /** The start, the stops in order, and the end. */
+  points: { lat: number; lng: number; stayMinutes: number; placeId: string | null }[];
+  street: StreetPreference[];
+  budgetMinutes: number | null;
+  departAt?: string;
+  /** Of the route on screen; left out after the wishes changed. */
+  strength?: number;
+  onTheWay: boolean;
+}
+
+export interface StreetRoute {
+  strength: number;
+  meters: number;
+  legs: Leg[];
+  walkMinutes: number;
+  totalMinutes: number;
+  /** For each stop. */
+  arriveMinutes: number[];
+  coverage: Coverage[];
+  questions: StreetQuestions['streets'];
+}
+
+export interface StreetRoutesResponse {
+  /** The wishes as the server used them. */
+  street: StreetPreference[];
+  /** The route on screen, or the one to show first. */
+  at: number;
+  /** Longer routes were left out because of the time. */
+  noTime: boolean;
+  notice: string | null;
+  /** From the fastest to the one with the most of what the user wants. */
+  routes: StreetRoute[];
 }
 
 // OpenStreetMap street questions

@@ -2,8 +2,9 @@ import "dotenv/config";
 import express, { type NextFunction, type Request, type Response } from "express";
 import { loadCity } from "./data/cityStore.js";
 import { PARAMS } from "./params.js";
-import { parsePlanRequest, placeText } from "./planning/planRequest.js";
+import { parsePlanRequest, parseStreetRoutesRequest, placeText } from "./planning/planRequest.js";
 import { planWalk, UserError } from "./planning/planWalk.js";
+import { streetRoutes } from "./planning/streetRoutes.js";
 import { STREET_PROPERTIES } from "./routing/streetProperties.js";
 import { understand } from "./understand/understand.js";
 import { indexes } from "./understand/vocabulary.js";
@@ -49,7 +50,7 @@ app.get("/api/health", (_req, res) => {
     ok: true,
     city: city.config.name,
     bbox: city.config.bbox,
-    streetProperties: STREET_PROPERTIES.map((p) => ({ id: p.id, label: p.label })),
+    streetProperties: STREET_PROPERTIES.map((p) => ({ id: p.id, label: p.label, short: p.short })),
   });
 });
 
@@ -67,6 +68,15 @@ app.post("/api/plan", async (req, res) => {
   const t = Date.now();
   const result = await planWalk(city, request, { alternatives: !request.places });
   console.log(`  planned ${result.stops.length} stop(s), ${result.totals.totalMinutes} min, ${result.skipped.length} skipped (${Date.now() - t} ms)`);
+  res.json(result);
+});
+
+// The street slider: other routes for the same stops. Nothing is searched.
+app.post("/api/streets", (req, res) => {
+  const request = parseStreetRoutesRequest(req.body);
+  const t = Date.now();
+  const result = streetRoutes(city, request);
+  console.log(`  ${result.routes.length} street route(s) for ${request.street.map((p) => p.property).join("+") || "no wishes"} (${Date.now() - t} ms)`);
   res.json(result);
 });
 

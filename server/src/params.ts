@@ -50,6 +50,22 @@ export const PARAMS = {
     "In the joint street-preference mode, a good street counts as this fraction of its length (a bad one as length / this) when choosing stops and routes. The middle of the strengths the separate mode tries (0.5-1). Varied in the evaluation.",
   ),
 
+  besideMainRoadMeters: p(
+    25,
+    "assumed",
+    "A street or path roughly parallel to a main road and within this distance of its centre line counts as along that road, not as away from traffic. Sidewalks usually lie 5-15 m from the centre line, more on wide boulevards.",
+  ),
+
+  // The street slider (routes for the same stops, from the fastest to the one with the most of what the user wants)
+  sliderMaxExtraPercent: p(25, "assumed", "The user sees what each route costs and picks it, so it may be longer than the 12% the app allows on its own."),
+  sliderStrongest: p(0.35, "assumed", "The strongest street preference tried for the slider: a good street counts as this fraction of its length."),
+  sliderSteps: p(12, "cost-limit", "How many preference strengths are tried for the slider."),
+  sliderMaxRoutes: p(5, "assumed", "Most routes on the slider."),
+  sliderSameWayMeters: p(40, "assumed", "Two routes closer together than this are the same way there (the two sides of a wide road). Same distance as offRouteMeters."),
+  sliderDifferentShare: p(0.1, "assumed", "A route gets its own place on the slider only when at least this share of it goes a different way than every other one."),
+  sliderMinGainPoints: p(5, "assumed", "... and when this much more of the walk (percentage points, averaged over the wishes) is on wanted streets than on the next faster one."),
+  sliderSameWayExtraPercent: p(2, "assumed", "The first route may be this much longer than the shortest one when it goes the same way but on better streets (the sidewalk instead of the road)."),
+
   // Finding places
   searchSlackMeters: p(
     1000,

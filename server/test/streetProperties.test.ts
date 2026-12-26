@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { STREET_TAG_KEYS, judgeStreet, streetProperty } from "../src/routing/streetProperties.js";
+import { BESIDE_MAIN_ROAD, STREET_TAG_KEYS, judgeStreet, streetProperty } from "../src/routing/streetProperties.js";
 
 const judge = (id: string, tags: Record<string, string>) => judgeStreet(streetProperty(id)!, tags);
 
@@ -29,6 +29,12 @@ test("quiet: main roads bad, residential and car-free good, separate sidewalks u
   assert.equal(judge("quiet", { highway: "pedestrian" }), "good");
   assert.equal(judge("quiet", { highway: "footway", footway: "sidewalk" }), "unknown");
   assert.equal(judge("quiet", { highway: "unclassified" }), "unknown");
+});
+
+test("quiet: a path or sidewalk right beside a main road is not away from traffic", () => {
+  assert.equal(judge("quiet", { highway: "footway", [BESIDE_MAIN_ROAD]: "yes" }), "bad");
+  assert.equal(judge("quiet", { highway: "footway", footway: "sidewalk", [BESIDE_MAIN_ROAD]: "yes" }), "bad");
+  assert.equal(judge("sidewalk", { highway: "footway", [BESIDE_MAIN_ROAD]: "yes" }), "good");
 });
 
 test("sidewalk: mapped sidewalks and car-free ways good, roads without one bad", () => {
